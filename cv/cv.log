@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999995 (TeX Live 2023/Debian) (preloaded format=xelatex 2026.12.4)  4 DEC 2026 04:26
+This is XeTeX, Version 3.141592653-2.6-0.999995 (TeX Live 2023/Debian) (preloaded format=xelatex 2026.12.17)  17 DEC 2026 13:12
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -452,7 +452,7 @@ Package rerunfilecheck Info: File `cv.out' has not changed.
  ) 
 Here is how much of TeX's memory you used:
  11391 strings out of 476878
- 229927 string characters out of 5805249
+ 229927 string characters out of 5805248
  1931627 words of memory out of 5000000
  33201 multiletter control sequences out of 15000+600000
  558597 words of font info for 58 fonts, out of 8000000 for 9000
