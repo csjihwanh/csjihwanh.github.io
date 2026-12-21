@@ -233,7 +233,12 @@ $$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}\;\to\;\left(\frac{fX}{Z},\ \frac{fY}{Z}\
 <p>이동 $X+t$도 상수를 더하는 연산이므로 $3\times3$ 행렬 곱으로 표현할 수 없다. 3D 점에 1을 추가해 $(X,Y,Z,1)$로 쓰면 $t$가 이 1에 곱해져 더해지므로, 회전과 이동을 하나의 행렬 곱 $[R\mid t]$로 표현할 수 있다.</p>
 
 <h2 id="s4">4. 좌표계</h2>
-<p>3D 점은 세 번의 변환을 거쳐 픽셀 좌표가 된다.</p>
+<p>3D 점의 좌표를 세 번 바꾸면 픽셀 좌표가 된다. 점이나 카메라가 움직이는 것이 아니다.</p>
+<ul>
+<li>월드에서 카메라로($[R\mid t]$): 같은 점의 위치를 카메라를 기준으로 다시 잰다. 점은 그대로이고 좌표의 숫자만 바뀐다(3D에서 3D).</li>
+<li>카메라에서 정규화 이미지로(투영): $Z$로 나눠 이미지 평면의 위치를 구한다. 이 단계에서 깊이가 사라진다(3D에서 2D).</li>
+<li>정규화 이미지에서 픽셀로($K$): 단위와 원점을 바꾼다(2D에서 2D).</li>
+</ul>
 <figure class="scroll">
 <svg viewBox="0 0 760 130" width="760" style="min-width:600px" role="img" aria-label="월드 좌표에서 카메라 좌표, 정규화 이미지 좌표, 픽셀 좌표로 가는 흐름" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15" text-anchor="middle">
 <g fill="#fff" stroke="#333"><rect x="5" y="35" width="130" height="60"/><rect x="210" y="35" width="130" height="60"/><rect x="415" y="35" width="130" height="60"/><rect x="620" y="35" width="130" height="60"/></g>
@@ -250,6 +255,9 @@ $$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}\;\to\;\left(\frac{fX}{Z},\ \frac{fY}{Z}\
 <tr><td>정규화 이미지</td><td>광축이 지나는 점</td><td>없음 ($f=1$)</td><td>카메라 종류와 무관한 계산</td></tr>
 <tr><td>픽셀</td><td>이미지 왼쪽 위</td><td>px</td><td>실제 이미지 배열의 위치</td></tr>
 </table></div>
+<h3>월드 좌표를 바로 투영하지 않는 이유</h3>
+<p>월드 좌표가 $(5,0,10)$인 점을 $(3,0,0)$에 있는 카메라로 본다고 하자. 카메라는 월드의 $Z$축 방향을 향한다. 카메라에서 보면 점은 오른쪽으로 2, 앞으로 10만큼 떨어져 있으므로 카메라 좌표는 $(2,0,10)$이고, 투영하면 $x=2/10=0.2$이다.</p>
+<p>월드 좌표를 그대로 나누면 $5/10=0.5$가 되어 틀린다. $x=X/Z$에서 $X$와 $Z$는 카메라를 기준으로 오른쪽과 앞으로 떨어진 거리여야 하기 때문이다. $R$은 카메라와 월드의 방향 차이를, $t$는 위치 차이를 반영한다. 이 예에서는 $R=I$, $t=(-3,0,0)$이다.</p>
 <h3>라이브러리별 축 방향</h3>
 <p>카메라 좌표계의 축 방향은 라이브러리마다 다르다. 이 문서는 OpenCV 방식을 사용한다.</p>
 <div class="scroll"><table>
@@ -596,6 +604,14 @@ out = cv2.remap(img, m1, m2, cv2.INTER_LINEAR)
 $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <p>$[t]_\times$는 외적을 나타내는 행렬, $E$는 essential matrix이다. 이 식은 $d_2$, $Rd_1$, $t$가 한 평면에 있다는 조건이다. Pinhole의 픽셀 좌표에서는 fundamental matrix $F=K_2^{-\top}EK_1^{-1}$를 사용한다.</p>
 <p>Fisheye에서는 epipolar line이 곡선이 되므로 $F$를 사용할 수 없다. Ray 방향에 대한 $d_2^\top E\,d_1=0$은 그대로 성립한다.</p>
+<p>왼쪽 사진의 점 하나는 오른쪽 사진의 선 하나에 대응한다. 점의 깊이를 모르므로 정확한 위치는 정할 수 없지만, 어느 선 위에 있는지는 알 수 있다.</p>
+<figure>
+<div class="row two">
+<div><img src="img/epi1.jpg" loading="lazy" alt="왼쪽 사진의 점 9개">점 9개</div>
+<div><img src="img/epi2.jpg" loading="lazy" alt="오른쪽 사진의 epipolar line">같은 색의 epipolar line과 실제 대응 위치</div>
+</div>
+<figcaption>실제 사진에서 계산한 epipolar line. 대응하는 점은 모두 같은 색의 선 위에 있다. 선이 모이는 점(epipole)은 다른 카메라가 있는 방향이다. <span class="credit">사진: <a href="https://github.com/mapillary/OpenSfM">OpenSfM</a>, BSD</span></figcaption>
+</figure>
 <h3>관련 개념</h3>
 <p>SfM과 bundle adjustment는 <a href="../3d-reconstruction/">3D Reconstruction</a>, camera pose의 계산은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
 <ul>

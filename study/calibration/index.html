@@ -36,6 +36,19 @@
 </ol>
 
 <h2 id="s1">1. 추정 대상</h2>
+<p>카메라 calibration은 카메라가 3D 점을 어느 픽셀에 찍는지를 정하는 값, 즉 $K$와 왜곡 계수를 측정하는 작업이다. 크기를 아는 물체(보통 체커보드)를 찍고, 사진 속 위치와 실제 위치를 비교하여 구한다.</p>
+<figure>
+<img src="img/chess.jpg" loading="lazy" alt="여러 각도에서 찍은 체커보드와 검출된 모서리">
+<figcaption>보드를 여러 각도와 위치에서 찍은 사진 6장. 색이 있는 점은 검출된 모서리이다. <span class="credit">사진: <a href="https://github.com/opencv/opencv/tree/4.x/samples/data">OpenCV</a>, Apache 2.0</span></figcaption>
+</figure>
+<p>이 사진 13장으로 calibration하면 $f_x=532.8$, $f_y=532.9$, $c_x=342.5$, $c_y=233.9$, $k_1=-0.28$이고 RMS는 0.20px이다. $k_1$이 음수이므로 barrel 왜곡이다.</p>
+<figure>
+<div class="row two">
+<div><img src="img/dist0.jpg" loading="lazy" alt="보정 전">보정 전. 직선에서 최대 5.0px 벗어남</div>
+<div><img src="img/dist1.jpg" loading="lazy" alt="보정 후">보정 후. 최대 0.4px</div>
+</div>
+<figcaption>왜곡 보정의 효과. 빨간 선은 모서리의 양 끝을 이은 직선이다. 보정 전에는 보드의 변이 선에서 벗어난다. <span class="credit">사진: <a href="https://github.com/opencv/opencv/tree/4.x/samples/data">OpenCV</a>, Apache 2.0</span></figcaption>
+</figure>
 <div class="scroll"><table>
 <tr><th>파라미터</th><th>기호</th><th>내용</th></tr>
 <tr><td>Intrinsic</td><td>$f_x,f_y,c_x,c_y$</td><td>방향을 픽셀로 바꾸는 배율과 원점</td></tr>
@@ -67,6 +80,7 @@ $$u_i=\pi(K,\ \text{왜곡},\ R,\ t,\ X_i)$$
 <p>Reprojection error는 비선형이므로 초기값이 필요하다. 선형 방정식은 초기값 없이 풀 수 있지만 픽셀 오차를 최소화하지 않는다.</p>
 
 <h2 id="s4">4. DLT</h2>
+<p>3D 점의 위치와 픽셀을 모두 알 때, 둘을 잇는 $3\times4$ 행렬 $P$를 선형 방정식으로 한 번에 구하는 방법이다.</p>
 <p>DLT(Direct Linear Transform)는 투영 행렬 $P=K[R\mid t]$를 선형 방정식으로 구하는 방법이다. 투영식은 다음과 같다. $p_1^\top,p_2^\top,p_3^\top$은 $P$의 행이고 $\tilde X=(X,Y,Z,1)^\top$이다.</p>
 $$u=\frac{p_1^\top\tilde X}{p_3^\top\tilde X},\qquad v=\frac{p_2^\top\tilde X}{p_3^\top\tilde X}$$
 <p>분모를 곱하면 $P$의 원소에 대한 선형 방정식이 된다.</p>
@@ -80,6 +94,7 @@ $$p_1^\top\tilde X-u\,p_3^\top\tilde X=0,\qquad p_2^\top\tilde X-v\,p_3^\top\til
 </ul>
 
 <h2 id="s5">5. Zhang의 방법</h2>
+<p>체커보드는 평평하고 칸의 크기를 알고 있다. 보드를 기울여 찍으면 가까운 칸은 크게, 먼 칸은 작게 보이며, 그 정도는 focal length에 따라 달라진다. 여러 각도의 사진에서 이 차이를 비교하여 $K$를 구한다.</p>
 <p>평면 타깃을 여러 pose에서 찍은 이미지로 $K$를 구하는 방법이다. 정밀한 3D 구조물 대신 인쇄한 평면을 사용하므로 표준적인 방법이 되었다.</p>
 <h3>Homography</h3>
 <p>타깃 평면을 $Z=0$으로 두면 $R$의 세 번째 열이 사라진다. 평면 좌표 $(X,Y)$와 픽셀의 관계는 $3\times3$ 행렬 $H$이다.</p>
@@ -96,6 +111,7 @@ $$r_1=\lambda K^{-1}h_1,\quad r_2=\lambda K^{-1}h_2,\quad r_3=r_1\times r_2,\qua
 <p>Pose가 다르더라도 타깃 평면이 서로 평행하면 새로운 제약이 생기지 않는다. 타깃을 이미지 평면과 평행하게 두고 이동하거나 광축 방향으로 회전한 이미지는 $K$를 결정하지 못한다. 타깃을 기울여야 한다.</p>
 
 <h2 id="s6">6. 비선형 최적화</h2>
+<p>앞 단계에서 구한 값은 왜곡을 무시한 근삿값이다. 이 값에서 시작하여, 모서리를 다시 투영한 위치와 검출한 위치의 차이가 가장 작아지도록 모든 값을 함께 수정한다.</p>
 <p>선형 해를 초기값으로 하여 왜곡 계수를 포함한 모든 파라미터를 함께 최적화한다. $i$는 이미지, $j$는 타깃의 점이다.</p>
 $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i,X_j)\right\rVert^2$$
 <p>Levenberg-Marquardt를 사용한다. 이미지 $n$장의 미지수는 intrinsic과 왜곡 계수에 $6n$을 더한 수이다. 회전은 $SO(3)$에서 갱신한다(<a href="../se3/">SE(3)</a> 9절). 측정 노이즈가 독립인 정규분포이면 이 해는 최대우도 추정이다.</p>
@@ -311,7 +327,7 @@ reprojection error RMS: 0.276 px</code></pre>
 <li><a href="https://docs.opencv.org/5.0/tutorials/objdetect/aruco_calibration/aruco_calibration.html">OpenCV: Calibration with ArUco and ChArUco</a></li>
 <li><a href="https://github.com/ethz-asl/kalibr">Kalibr</a>. 다중 카메라, Camera-IMU</li>
 </ul>
-<p class="credit">그림은 직접 제작한 것이다.</p>
+<p class="credit">출처 표시가 없는 그림은 직접 제작한 것이다.</p>
 </main>
 </body>
 </html>

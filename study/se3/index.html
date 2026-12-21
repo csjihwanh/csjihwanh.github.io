@@ -37,6 +37,7 @@
 </ol>
 
 <h2 id="s1">1. 정의</h2>
+<p>책을 책상에서 들어 옮기면 위치와 방향은 바뀌지만 크기와 모양은 그대로이다. 이런 움직임을 rigid transformation이라 하고, 가능한 모든 rigid transformation을 모은 집합이 SE(3)이다. 카메라의 위치와 방향도 SE(3)의 원소 하나로 나타낸다.</p>
 <p>회전 행렬의 집합을 SO(3)(special orthogonal group)라 한다.</p>
 $$SO(3)=\{R\in\mathbb{R}^{3\times3}\mid R^\top R=I,\ \det R=1\}$$
 <p>$R^\top R=I$는 길이와 각도를 보존하는 조건이고, $\det R=1$은 반사를 제외하는 조건이다.</p>
@@ -109,6 +110,8 @@ $$q=(w,\,x,y,z)=\left(\cos\tfrac{\theta}{2},\ a\sin\tfrac{\theta}{2}\right),\qqu
 </ul>
 
 <h2 id="s4">4. Lie group과 Lie algebra</h2>
+<p>회전을 최적화하려면 현재 회전을 조금 바꿔야 한다. 그러나 회전 행렬의 원소 9개에 작은 값을 더하면 더 이상 회전 행렬이 아니다. 회전 행렬은 9차원 공간 안의 휘어진 면 위에만 있기 때문이다.</p>
+<p>지구 표면이 비슷한 예이다. 지구는 둥글지만 한 도시의 지도는 평면으로 그려도 오차가 작다. 휘어진 면에서도 한 점의 바로 근처는 평면으로 다룰 수 있다. 이 평면이 tangent space이며, 평면 위에서는 더하기와 평균을 사용할 수 있다. 평면에서 계산한 결과를 다시 휘어진 면으로 옮기는 함수가 exponential map이다.</p>
 <p>SO(3)와 SE(3)는 group이면서 매끄러운 manifold이다. 이를 Lie group이라 한다. Identity에서의 tangent space를 Lie algebra라 하며 $\mathfrak{so}(3)$, $\mathfrak{se}(3)$로 쓴다. Tangent space는 벡터 공간이므로 덧셈, 평균, 미분을 적용할 수 있다.</p>
 <figure class="scroll">
 <svg viewBox="0 0 640 335" width="640" style="min-width:560px" role="img" aria-label="identity에서의 tangent space와 exponential map" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
@@ -134,6 +137,7 @@ $$\phi^\wedge=\begin{bmatrix}0&-\phi_3&\phi_2\\\phi_3&0&-\phi_1\\-\phi_2&\phi_1&
 <p>$\wedge$(hat)은 벡터를 행렬로, $\vee$(vee)는 행렬을 벡터로 바꾸는 연산이다. $\phi^\wedge$는 $[\phi]_\times$로도 쓴다.</p>
 
 <h2 id="s5">5. SO(3)의 exponential map과 logarithm map</h2>
+<p>Exponential map은 숫자 3개짜리 벡터 $\phi$를 회전 행렬로 바꾸고, logarithm map은 그 반대이다. $\phi$의 방향이 회전축, 길이가 회전각이다. 예를 들어 $\phi=(0,0,\pi/2)$는 $z$축을 중심으로 90° 회전이다.</p>
 <p>일정한 각속도 $\phi$로 회전하는 물체는 $\dot R=\phi^\wedge R$을 만족한다. 단위 시간 후의 회전은 행렬 지수 $R=\exp(\phi^\wedge)$이다. $\theta=\lVert\phi\rVert$라 하면 $(\phi^\wedge)^3=-\theta^2\phi^\wedge$이므로 급수가 다음과 같이 정리된다(Rodrigues 공식).</p>
 $$\exp(\phi^\wedge)=I+\frac{\sin\theta}{\theta}\phi^\wedge+\frac{1-\cos\theta}{\theta^2}(\phi^\wedge)^2$$
 <p>$\phi$의 방향은 회전축, 크기는 회전각이다. Logarithm map은 그 역이다.</p>
@@ -147,6 +151,7 @@ $$\theta=\arccos\frac{\operatorname{tr}R-1}{2},\qquad\phi^\wedge=\frac{\theta}{2
 <p>$\exp$는 일대일이 아니다. $\theta$와 $\theta+2\pi$는 같은 회전이다. $\lVert\phi\rVert<\pi$로 제한하면 $\phi$가 유일하고, $\theta=\pi$에서는 $\phi$와 $-\phi$가 같은 회전이다.</p>
 
 <h2 id="s6">6. SE(3)의 exponential map과 logarithm map</h2>
+<p>회전에 이동을 추가하면 벡터는 숫자 6개가 된다. 앞의 3개는 이동 속도, 뒤의 3개는 회전 속도로 볼 수 있다. 이 속도로 단위 시간 동안 움직인 결과가 $\exp$의 값이다.</p>
 <p>$\mathfrak{se}(3)$의 원소는 이동 성분 $\rho$와 회전 성분 $\phi$로 구성된 6차원 벡터 $\xi$에 대응한다. Twist라고도 한다.</p>
 $$\xi=\begin{bmatrix}\rho\\\phi\end{bmatrix}\in\mathbb{R}^6,\qquad\xi^\wedge=\begin{bmatrix}\phi^\wedge&\rho\\0&0\end{bmatrix}$$
 $$\exp(\xi^\wedge)=\begin{bmatrix}\exp(\phi^\wedge)&V\rho\\0&1\end{bmatrix},\qquad V=I+\frac{1-\cos\theta}{\theta^2}\phi^\wedge+\frac{\theta-\sin\theta}{\theta^3}(\phi^\wedge)^2$$
@@ -159,6 +164,7 @@ $$V^{-1}=I-\frac12\phi^\wedge+\left(\frac{1}{\theta^2}-\frac{1+\cos\theta}{2\the
 <p>모든 rigid transformation은 한 축에 대한 회전과 그 축 방향의 이동으로 표현된다(Chasles의 정리). $\exp(s\,\xi^\wedge)$, $s\in[0,1]$은 이 나선 운동의 경로이다.</p>
 
 <h2 id="s7">7. Adjoint</h2>
+<p>같은 움직임도 기준에 따라 숫자가 다르다. 자동차가 앞으로 1만큼 움직였을 때, 자동차를 기준으로 하면 항상 "앞으로 1"이지만 지도를 기준으로 하면 북쪽으로 1일 수도 있고 동쪽으로 1일 수도 있다. Adjoint는 두 표현을 서로 바꾸는 행렬이다.</p>
 <p>같은 움직임을 다른 좌표계의 twist로 바꾸는 행렬이다. 다음 식으로 정의한다.</p>
 $$T\exp(\xi^\wedge)\,T^{-1}=\exp\!\big((\mathrm{Ad}_T\,\xi)^\wedge\big),\qquad\mathrm{Ad}_T=\begin{bmatrix}R&t^\wedge R\\0&R\end{bmatrix}$$
 <p>오른쪽에 곱한 변화량을 왼쪽으로 옮길 때 사용한다.</p>
@@ -166,6 +172,7 @@ $$T\exp(\xi^\wedge)=\exp\!\big((\mathrm{Ad}_T\,\xi)^\wedge\big)\,T$$
 <p>예를 들어 카메라 좌표의 속도를 월드 좌표의 속도로 바꾸거나, pose의 covariance를 다른 좌표계로 옮길 때($\Sigma'=\mathrm{Ad}_T\,\Sigma\,\mathrm{Ad}_T^\top$) 사용한다. SO(3)에서는 $\mathrm{Ad}_R=R$이다.</p>
 
 <h2 id="s8">8. Perturbation과 미분</h2>
+<p>미분은 입력을 조금 바꿨을 때 출력이 얼마나 변하는지를 나타낸다. 회전과 이동을 "조금 바꾼다"는 것을 정의해야 하며, 여기서는 아주 작은 변환을 곱하는 것으로 정의한다.</p>
 <p>SE(3)는 벡터 공간이 아니므로 $T$에 작은 값을 더해 미분할 수 없다. 대신 작은 변환 $\exp(\delta^\wedge)$를 곱하고 $\delta\in\mathbb{R}^6$에 대해 $\delta=0$에서 미분한다.</p>
 <ul>
 <li>왼쪽 perturbation: $\exp(\delta^\wedge)\,T$</li>
@@ -180,6 +187,7 @@ $$\exp\!\big((\phi+\delta)^\wedge\big)\approx\exp\!\big((J_l(\phi)\,\delta)^\wed
 <p>$J_l$을 left Jacobian이라 한다. SO(3)의 $J_l(\phi)$는 6절의 $V$와 같다. Right Jacobian은 $J_r(\phi)=J_l(-\phi)$이다. 매개변수 $\phi$로 직접 미분할 때 필요하며, identity 근처의 perturbation을 사용하면 필요하지 않다.</p>
 
 <h2 id="s9">9. Pose 최적화</h2>
+<p>예를 들어 3D 점의 위치와 사진 속 픽셀을 알 때 카메라의 위치와 방향을 구하는 문제이다. 현재 추정값에서 점들을 투영하고, 실제 픽셀과의 차이가 줄어드는 방향으로 pose를 조금 바꾸는 과정을 반복한다.</p>
 <p>Pose에 대한 최소제곱 문제는 다음 순서로 푼다. Residual $r_i(T)$의 예는 reprojection error $\pi(K,Tp_i)-u_i$이다.</p>
 <ol>
 <li>현재 $T$에서 $r_i$와 perturbation에 대한 Jacobian $J_i$를 계산한다.</li>
@@ -233,7 +241,7 @@ $$e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R)-1}{2}$$
 <ul>
 <li>단안 SLAM과 SfM은 스케일을 결정할 수 없으므로 궤적 정렬과 loop closure에 Sim(3)를 사용한다.</li>
 <li>두 점 집합 사이의 SE(3), Sim(3)는 대응이 주어지면 SVD로 한 번에 구한다(Umeyama).</li>
-<li>Intrinsic을 모르면 복원 결과에 SL(4)의 모호성이 남는다. <a href="../3d-reconstruction/#s26">3D Reconstruction</a> 26절에서 다룬다.</li>
+<li>Intrinsic을 모르면 복원 결과에 SL(4)의 모호성이 남는다. <a href="../3d-reconstruction/#s27">3D Reconstruction</a> 27절에서 다룬다.</li>
 </ul>
 <h3>Gauge freedom</h3>
 <p>모든 카메라와 점에 같은 변환을 적용해도 reprojection error는 변하지 않는다. 자유도는 SE(3)의 6이며 스케일을 모르면 7이다. Bundle adjustment에서는 첫 카메라를 고정하거나 정규화 항을 추가하여 이 자유도를 제거한다.</p>
