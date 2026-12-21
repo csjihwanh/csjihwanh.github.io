@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DUSt3R, MASt3R, VGGT - Jihwan Hong</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+<link rel="stylesheet" href="../style.css?v=2">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+</head>
+<body>
+<header>
+<h1>DUSt3R, MASt3R, VGGT</h1>
+<p><a href="/">Home</a> | <a href="../">Study</a></p>
+</header>
+<main>
+<p>DUSt3R 계열은 이미지에서 카메라 파라미터와 3D 구조를 신경망으로 직접 예측하는 모델이다. 각 픽셀의 3D 좌표를 나타내는 pointmap을 출력한다. 이 문서는 DUSt3R(2023)부터 VGGT-Ω(2026)까지의 주요 모델을 정리한다. 카메라 좌표와 $K$, $[R\mid t]$는 <a href="../camera-models/">Camera Models</a>, 강체 변환은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
+<h2>Contents</h2>
+<ol class="toc">
+<li><a href="#s1">배경</a></li>
+<li><a href="#s2">Pointmap</a></li>
+<li><a href="#s3">DUSt3R</a></li>
+<li><a href="#s4">Pointmap에서 계산하는 값</a></li>
+<li><a href="#s5">Global alignment</a></li>
+<li><a href="#s6">MASt3R</a></li>
+<li><a href="#s7">MASt3R-SfM과 MASt3R-SLAM</a></li>
+<li><a href="#s8">여러 이미지를 처리하는 방식</a></li>
+<li><a href="#s9">순차 입력: Spann3R, CUT3R, StreamVGGT</a></li>
+<li><a href="#s10">동적 장면: MonST3R</a></li>
+<li><a href="#s11">전체 attention: Fast3R, VGGT, π³</a></li>
+<li><a href="#s12">출력 표현의 분해: MapAnything, Depth Anything 3, VGGT-Ω</a></li>
+<li><a href="#s13">긴 시퀀스와 좌표계의 모호성</a></li>
+<li><a href="#s14">모델 비교</a></li>
+<li><a href="#s15">NumPy 구현</a></li>
+<li><a href="#s16">사용 시 주의사항</a></li>
+<li><a href="#s17">참고자료</a></li>
+</ol>
+
+<h2 id="s1">1. 배경</h2>
+<p>기존 3D 복원은 다음 단계를 순서대로 수행한다.</p>
+<ol>
+<li>특징점 검출과 매칭</li>
+<li>Essential matrix 추정과 삼각측량</li>
+<li>Bundle adjustment (SfM)</li>
+<li>카메라 파라미터를 고정한 밀집 복원 (MVS)</li>
+</ol>
+<p>앞 단계의 오차는 다음 단계로 전파된다. 텍스처가 적거나, 시점 차이가 크거나, 이미지 수가 적으면 매칭 단계에서 실패한다. MVS는 카메라 파라미터가 주어져야 한다.</p>
+<p>DUSt3R는 이 순서를 바꾼다. 카메라 파라미터 없이 3D 좌표를 먼저 예측하고, 카메라 파라미터와 대응점은 그 결과에서 계산한다.</p>
+
+<h2 id="s2">2. Pointmap</h2>
+<p>Pointmap $X\in\mathbb{R}^{W\times H\times3}$는 각 픽셀에 3D 점 하나를 대응시킨 배열이다. 픽셀마다 처음 만나는 표면 하나만 표현하므로 반투명 물체와 가려진 면은 표현하지 않는다. 깊이 $D$와 $K$가 주어지면 카메라 좌표의 pointmap은 다음과 같다.</p>
+$$X_{i,j}=D_{i,j}\,K^{-1}\begin{bmatrix}i\\j\\1\end{bmatrix}$$
+<p>카메라 $n$의 pointmap을 카메라 $m$의 좌표로 나타낸 것을 $X^{n,m}$이라 한다. $P_n,P_m$은 world-to-camera 변환이다.</p>
+$$X^{n,m}=P_m\,P_n^{-1}\,X^{n}$$
+<p>DUSt3R는 이미지 1, 2를 입력받아 $X^{1,1}$과 $X^{2,1}$을 출력한다. 두 pointmap은 모두 카메라 1의 좌표로 표현된다. 따라서 이미지 2의 점을 카메라 1의 좌표로 옮기는 상대 자세가 출력에 포함된다.</p>
+<figure>
+<div class="row two">
+<div><img src="img/view1.jpg" alt="카메라 1에서 본 방">이미지 1</div>
+<div><img src="img/view2.jpg" alt="카메라 2에서 본 방">이미지 2</div>
+<div><img src="img/pm11.jpg" alt="이미지 1의 pointmap">$X^{1,1}$</div>
+<div><img src="img/pm21.jpg" alt="카메라 1 좌표로 나타낸 이미지 2의 pointmap">$X^{2,1}$</div>
+</div>
+<figcaption>렌더링한 장면의 정답 pointmap. $(X,Y,Z)$를 (R, G, B)로 표시했다. 좌표계가 같으므로 같은 3D 점은 두 이미지에서 같은 색이다.</figcaption>
+</figure>
+<figure>
+<img src="img/topdown.png" width="720" loading="lazy" alt="두 pointmap을 위에서 본 그림">
+<figcaption>두 pointmap을 위에서 본 그림. 빨간색은 이미지 1, 파란색은 이미지 2의 점이다. 좌표계를 통일하면 같은 표면이 겹친다.</figcaption>
+</figure>
+<p>Depth map과의 차이는 다음과 같다.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Depth map</th><th>Pointmap</th></tr>
+<tr><td>픽셀당 값</td><td>1개 ($Z$)</td><td>3개 ($X,Y,Z$)</td></tr>
+<tr><td>3D 좌표 계산</td><td>$K$ 필요</td><td>불필요</td></tr>
+<tr><td>내부 파라미터</td><td>포함하지 않음</td><td>$X/Z,\,Y/Z$에 포함</td></tr>
+<tr><td>다른 카메라의 좌표로 표현</td><td>불가</td><td>가능. 상대 자세를 포함</td></tr>
+</table></div>
+
+<h2 id="s3">3. DUSt3R</h2>
+<h3>구조</h3>
+<figure class="scroll">
+<svg viewBox="0 0 700 200" width="700" style="min-width:560px" role="img" aria-label="DUSt3R 구조" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
+<rect x="5" y="20" width="70" height="50" fill="#fff" stroke="#333"/><text x="40.0" y="50.0" fill="#000" text-anchor="middle">이미지 1</text>
+<line x1="75.0" y1="45.0" x2="99.0" y2="45.0" stroke="#333" stroke-width="1.4" /><path d="M105.0 45.0L96.6 41.7L96.6 48.3Z" fill="#333"/>
+<rect x="105" y="20" width="110" height="50" fill="#fff" stroke="#333"/><text x="160.0" y="50.0" fill="#000" text-anchor="middle">ViT 인코더</text>
+<line x1="215.0" y1="45.0" x2="259.0" y2="45.0" stroke="#333" stroke-width="1.4" /><path d="M265.0 45.0L256.6 41.7L256.6 48.3Z" fill="#333"/>
+<rect x="265" y="20" width="120" height="50" fill="#fff" stroke="#333"/><text x="325.0" y="50.0" fill="#000" text-anchor="middle">디코더 1</text>
+<line x1="385.0" y1="45.0" x2="419.0" y2="45.0" stroke="#333" stroke-width="1.4" /><path d="M425.0 45.0L416.6 41.7L416.6 48.3Z" fill="#333"/>
+<rect x="425" y="20" width="90" height="50" fill="#fff" stroke="#333"/><text x="470.0" y="50.0" fill="#000" text-anchor="middle">헤드 1</text>
+<line x1="515.0" y1="45.0" x2="544.0" y2="45.0" stroke="#333" stroke-width="1.4" /><path d="M550.0 45.0L541.6 41.7L541.6 48.3Z" fill="#333"/>
+<rect x="550" y="20" width="145" height="50" fill="#fff" stroke="#d1495b"/><text x="622.5" y="50.0" fill="#000" text-anchor="middle">X¹·¹, C¹·¹</text>
+<rect x="5" y="130" width="70" height="50" fill="#fff" stroke="#333"/><text x="40.0" y="160.0" fill="#000" text-anchor="middle">이미지 2</text>
+<line x1="75.0" y1="155.0" x2="99.0" y2="155.0" stroke="#333" stroke-width="1.4" /><path d="M105.0 155.0L96.6 151.7L96.6 158.3Z" fill="#333"/>
+<rect x="105" y="130" width="110" height="50" fill="#fff" stroke="#333"/><text x="160.0" y="160.0" fill="#000" text-anchor="middle">ViT 인코더</text>
+<line x1="215.0" y1="155.0" x2="259.0" y2="155.0" stroke="#333" stroke-width="1.4" /><path d="M265.0 155.0L256.6 151.7L256.6 158.3Z" fill="#333"/>
+<rect x="265" y="130" width="120" height="50" fill="#fff" stroke="#333"/><text x="325.0" y="160.0" fill="#000" text-anchor="middle">디코더 2</text>
+<line x1="385.0" y1="155.0" x2="419.0" y2="155.0" stroke="#333" stroke-width="1.4" /><path d="M425.0 155.0L416.6 151.7L416.6 158.3Z" fill="#333"/>
+<rect x="425" y="130" width="90" height="50" fill="#fff" stroke="#333"/><text x="470.0" y="160.0" fill="#000" text-anchor="middle">헤드 2</text>
+<line x1="515.0" y1="155.0" x2="544.0" y2="155.0" stroke="#333" stroke-width="1.4" /><path d="M550.0 155.0L541.6 151.7L541.6 158.3Z" fill="#333"/>
+<rect x="550" y="130" width="145" height="50" fill="#fff" stroke="#0073e6"/><text x="622.5" y="160.0" fill="#000" text-anchor="middle">X²·¹, C²·¹</text>
+<line x1="160.0" y1="70.0" x2="160.0" y2="130.0" stroke="#888" stroke-width="1.2" stroke-dasharray="4 4"/>
+<text x="166.0" y="105.0" fill="#555" font-size="13">가중치 공유</text>
+<line x1="310.0" y1="70.0" x2="310.0" y2="124.0" stroke="#333" stroke-width="1.4" /><path d="M310.0 130.0L313.3 121.6L306.7 121.6Z" fill="#333"/>
+<line x1="340.0" y1="130.0" x2="340.0" y2="76.0" stroke="#333" stroke-width="1.4" /><path d="M340.0 70.0L336.7 78.4L343.3 78.4Z" fill="#333"/>
+<text x="350.0" y="105.0" fill="#555" font-size="13">cross-attention</text>
+</svg>
+<figcaption>DUSt3R의 구조.</figcaption>
+</figure>
+<ul>
+<li>인코더: ViT-Large. 두 이미지에 같은 가중치를 사용한다.</li>
+<li>디코더: ViT-Base 2개. 각 블록은 self-attention, cross-attention, MLP 순서이다. Cross-attention으로 두 이미지의 정보를 교환한다.</li>
+<li>헤드: DPT. Pointmap과 confidence map을 출력한다.</li>
+<li>초기값: 두 시점의 이미지로 사전학습한 CroCo v2의 가중치를 사용한다.</li>
+</ul>
+<p>구조에 epipolar 제약이나 카메라 모델은 포함되지 않는다. 기하 관계는 데이터에서 학습한다.</p>
+<h3>손실 함수</h3>
+<p>정답과 예측을 각각 원점까지의 평균 거리로 정규화한 뒤 거리를 계산한다. $v\in\{1,2\}$는 이미지 번호, $i$는 픽셀, $\bar X$는 정답이다. $z,\bar z$는 두 이미지의 유효한 점 전체에 대한 평균 거리이다.</p>
+$$\ell(v,i)=\left\lVert\frac{1}{z}X^{v,1}_i-\frac{1}{\bar z}\bar X^{v,1}_i\right\rVert$$
+<p>정규화 때문에 출력의 절대 크기는 학습되지 않는다. 최종 손실은 픽셀별 confidence $C$를 가중치로 사용한다.</p>
+$$\mathcal{L}=\sum_{v}\sum_{i}C^{v,1}_i\,\ell(v,i)-\alpha\log C^{v,1}_i,\qquad C=1+\exp(\cdot)>1$$
+<p>오차가 큰 픽셀에서는 $C$를 낮추는 것이 유리하고, $-\alpha\log C$는 $C$가 계속 낮아지는 것을 막는다. $\ell$에 대해 최적인 값은 $C=\alpha/\ell$(1보다 큰 경우)이다. 하늘, 반사면 등에서 $C$가 낮아진다. $C$의 정답은 필요하지 않다.</p>
+<h3>학습 데이터</h3>
+<p>Habitat, CO3Dv2, ScanNet++, ARKitScenes, Static Things 3D, MegaDepth, BlendedMVS, Waymo에서 추출한 약 850만 쌍을 사용한다. 224px로 학습한 뒤 긴 변 512px로 추가 학습한다.</p>
+
+<h2 id="s4">4. Pointmap에서 계산하는 값</h2>
+<h3>초점거리</h3>
+<p>$X^{1,1}$은 카메라 1의 좌표이므로 투영식 $u=fX/Z$를 만족해야 한다. 주점을 이미지 중앙, 픽셀을 정사각형으로 가정하고 $f$를 구한다. $(i',j')$는 주점을 원점으로 하는 픽셀 좌표이다.</p>
+$$f^*=\arg\min_f\sum_{i,j}C_{i,j}\left\lVert(i',j')-f\,\frac{(X_{i,j,0},\,X_{i,j,1})}{X_{i,j,2}}\right\rVert$$
+<p>미지수가 하나이므로 Weiszfeld 반복으로 몇 회 안에 수렴한다.</p>
+<h3>대응점</h3>
+<p>$X^{1,1}$과 $X^{2,1}$은 같은 좌표계에 있으므로 3D 거리의 최근접 이웃으로 대응점을 구한다. 서로가 서로의 최근접 이웃인 쌍만 사용한다(reciprocal matching).</p>
+<h3>상대 자세</h3>
+<ul>
+<li>Procrustes 정렬: 입력 순서를 바꿔 $X^{1,2}$를 얻고, $X^{1,1}$을 $X^{1,2}$로 옮기는 닮음변환을 닫힌 형태로 구한다. 이상점에 민감하다.</li>
+<li>PnP-RANSAC: 이미지 2의 픽셀과 $X^{2,1}$의 대응에서 카메라 2의 자세를 구한다. 이상점에 더 강하다.</li>
+</ul>
+
+<h2 id="s5">5. Global alignment</h2>
+<p>DUSt3R의 입력은 이미지 두 장이다. 이미지가 $N$장이면 겹치는 이미지끼리 그래프를 만들고 쌍마다 추론한 뒤 하나의 좌표계로 정합한다. 쌍 $e=(n,m)$의 출력은 카메라 $n$의 좌표이고 스케일이 서로 다르다. 월드 좌표의 pointmap $\chi$, 쌍별 자세 $P_e$, 쌍별 스케일 $\sigma_e$를 함께 최적화한다.</p>
+$$\min_{\chi,P,\sigma}\ \sum_{e}\sum_{v\in e}\sum_{i}C^{v,e}_i\left\lVert\chi^v_i-\sigma_e P_e X^{v,e}_i\right\rVert,\qquad\prod_e\sigma_e=1$$
+<p>$\prod\sigma_e=1$은 모든 값이 0이 되는 해를 제외한다. Bundle adjustment는 2D 재투영 오차를 최소화하지만 이 식은 3D 거리를 최소화한다. 경사하강법 수백 회로 수렴한다.</p>
+<h3>한계</h3>
+<ul>
+<li>쌍의 수가 $O(N^2)$이다. 32장의 모든 쌍은 496개이다. 메모리와 시간이 이미지 수에 따라 급격히 증가한다.</li>
+<li>쌍마다 독립적으로 추론하므로 세 장 이상의 정보를 함께 사용하지 못한다.</li>
+<li>스케일이 정해지지 않는다.</li>
+<li>좌표를 회귀하므로 대응점의 정밀도가 서브픽셀 매칭보다 낮다. DTU의 overall 오차는 1.7mm로, 정답 카메라를 사용하는 MVS보다 크다.</li>
+<li>정적 장면을 가정한다.</li>
+</ul>
+<p>후속 연구는 이 한계를 각각 다룬다. MASt3R는 정밀도와 스케일, Spann3R와 CUT3R는 순차 입력, MonST3R는 동적 장면, Fast3R와 VGGT는 다수의 이미지를 대상으로 한다.</p>
+
+<h2 id="s6">6. MASt3R</h2>
+<p>MASt3R는 DUSt3R에 매칭 헤드를 추가하고 실제 스케일을 예측하도록 학습한 모델이다.</p>
+<h3>Metric 스케일</h3>
+<p>정답이 실제 단위(m)인 데이터에서는 예측을 따로 정규화하지 않고 정답의 정규화 계수 $\bar z$를 함께 사용한다.</p>
+$$\ell(v,i)=\frac{1}{\bar z}\left\lVert X^{v,1}_i-\bar X^{v,1}_i\right\rVert$$
+<h3>매칭 헤드</h3>
+<p>2층 MLP 헤드가 픽셀마다 24차원 단위 벡터 $D^1_i,D^2_j$를 출력한다. 정답 대응점 집합 $\hat{\mathcal M}$에 InfoNCE 손실을 적용한다.</p>
+$$\mathcal{L}_{\text{match}}=-\sum_{(i,j)\in\hat{\mathcal M}}\log\frac{s(i,j)}{\sum_{k}s(k,j)}+\log\frac{s(i,j)}{\sum_{k}s(i,k)},\qquad s(i,j)=\exp\!\left(\frac{D_i^{1\top}D_j^2}{\tau}\right)$$
+<p>$\tau=0.07$이고 전체 손실은 $\mathcal{L}_{\text{conf}}+\beta\mathcal{L}_{\text{match}}$, $\beta=1$이다. 회귀 손실은 근처의 점을 예측해도 값이 작지만, InfoNCE는 정확한 픽셀을 골라야 작아진다. 그 결과 대응점의 정밀도가 높아진다.</p>
+<h3>Fast reciprocal matching</h3>
+<p>모든 픽셀 쌍을 비교하면 $O(W^2H^2)$이다. MASt3R는 이미지 1에서 $k$개의 픽셀을 격자로 추출하고, 이미지 2의 최근접 이웃을 찾고, 다시 이미지 1의 최근접 이웃을 찾는 과정을 반복한다. 처음 위치로 돌아온 픽셀은 상호 최근접 쌍이므로 제외하고 나머지만 계속한다. 5~6회면 대부분 수렴하며 복잡도는 $O(kWH)$이다.</p>
+<h3>Coarse-to-fine</h3>
+<p>입력의 긴 변은 512px로 제한된다. 고해상도 이미지는 축소본에서 먼저 매칭하고, 대응하는 영역을 50% 겹치는 512px 창으로 잘라 다시 매칭한다.</p>
+<h3>결과</h3>
+<p>Map-free localization에서 VCRE AUC 93%를 보고했다. 이전 방법(LoFTR+KBR)은 63.4%이다. 이동 오차의 중앙값은 약 2m에서 36cm로 감소했다.</p>
+
+<h2 id="s7">7. MASt3R-SfM과 MASt3R-SLAM</h2>
+<h3>MASt3R-SfM</h3>
+<p>학습을 추가하지 않고 MASt3R를 SfM에 적용한 방법이다.</p>
+<ol>
+<li>이미지 검색: 고정된 MASt3R 인코더의 특징으로 유사한 이미지를 찾는다(ASMK).</li>
+<li>희소 그래프: 키프레임 20장은 서로 모두 연결하고, 나머지는 가장 가까운 키프레임과 최근접 이미지 10장에 연결한다. 쌍의 수가 $N$에 대해 선형이다.</li>
+<li>국소 복원: 같은 이미지의 여러 pointmap을 confidence로 가중 평균해 canonical pointmap을 만든다. 여기서 깊이와 초점거리를 구한다.</li>
+<li>Coarse 정합: 대응하는 3D 점의 거리를 최소화한다.</li>
+<li>Refinement: 대응점의 2D 재투영 오차를 최소화한다.</li>
+</ol>
+<p>RANSAC을 사용하지 않는다. ETH3D에서 RRA@5와 RTA@5의 평균은 81.2, 79.7이며 COLMAP은 49.0, 47.8이다. 서로 다른 장소의 구조가 비슷하면 잘못된 대응이 생겨 실패한다.</p>
+<h3>MASt3R-SLAM</h3>
+<p>MASt3R의 두 이미지 출력을 사용하는 실시간 밀집 SLAM이다. RTX 4090에서 약 15 FPS로 동작한다.</p>
+<ul>
+<li>매칭: 3D 점의 ray와 픽셀의 ray 사이의 각도를 반복 최소화하여 대응 픽셀을 찾는다. 약 2ms가 걸린다.</li>
+<li>Tracking: 키프레임에 대한 자세를 ray 각도 오차로 추정한다.</li>
+<li>자세 표현: 예측마다 스케일이 다르므로 SE(3)가 아니라 Sim(3)를 사용한다.</li>
+<li>Loop closure: 인코더 특징으로 후보를 검색하고 디코더로 검증한다.</li>
+<li>최적화: 모든 키프레임의 자세를 Gauss-Newton으로 최적화한다.</li>
+</ul>
+<p>Ray 오차를 사용하므로 중심 투영 카메라이면 $K$ 없이 동작한다. 단, MASt3R는 pinhole 이미지로 학습되었으므로 왜곡이 큰 이미지에서는 정확도가 낮아진다.</p>
+
+<h2 id="s8">8. 여러 이미지를 처리하는 방식</h2>
+<figure class="scroll">
+<svg viewBox="0 0 670 335" width="670" style="min-width:560px" role="img" aria-label="여러 이미지를 처리하는 네 가지 방식" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
+<text x="10.0" y="20.0" fill="#000" font-weight="bold">(a) 쌍별 처리 후 정합</text>
+<line x1="230.0" y1="55.0" x2="90.0" y2="55.0" stroke="#999" stroke-width="1.3" />
+<line x1="90.0" y1="125.0" x2="90.0" y2="55.0" stroke="#999" stroke-width="1.3" />
+<line x1="90.0" y1="125.0" x2="230.0" y2="55.0" stroke="#999" stroke-width="1.3" />
+<line x1="230.0" y1="125.0" x2="90.0" y2="55.0" stroke="#999" stroke-width="1.3" />
+<line x1="230.0" y1="125.0" x2="230.0" y2="55.0" stroke="#999" stroke-width="1.3" />
+<line x1="230.0" y1="125.0" x2="90.0" y2="125.0" stroke="#999" stroke-width="1.3" />
+<rect x="70" y="40" width="40" height="30" fill="#fff" stroke="#333"/><text x="90.0" y="60.0" fill="#000" text-anchor="middle">I1</text>
+<rect x="210" y="40" width="40" height="30" fill="#fff" stroke="#333"/><text x="230.0" y="60.0" fill="#000" text-anchor="middle">I2</text>
+<rect x="70" y="110" width="40" height="30" fill="#fff" stroke="#333"/><text x="90.0" y="130.0" fill="#000" text-anchor="middle">I3</text>
+<rect x="210" y="110" width="40" height="30" fill="#fff" stroke="#333"/><text x="230.0" y="130.0" fill="#000" text-anchor="middle">I4</text>
+<text x="365.0" y="20.0" fill="#000" font-weight="bold">(b) 외부 메모리</text>
+<rect x="380" y="110" width="40" height="30" fill="#fff" stroke="#333"/><text x="400.0" y="130.0" fill="#000" text-anchor="middle">I1</text><rect x="450" y="110" width="40" height="30" fill="#fff" stroke="#333"/><text x="470.0" y="130.0" fill="#000" text-anchor="middle">I2</text><rect x="520" y="110" width="40" height="30" fill="#fff" stroke="#333"/><text x="540.0" y="130.0" fill="#000" text-anchor="middle">I3</text><rect x="590" y="110" width="40" height="30" fill="#fff" stroke="#333"/><text x="610.0" y="130.0" fill="#000" text-anchor="middle">I4</text>
+<rect x="400" y="42" width="210" height="32" fill="#fff" stroke="#0073e6"/><text x="505.0" y="63.0" fill="#000" text-anchor="middle">메모리</text>
+<line x1="394.0" y1="110.0" x2="394.0" y2="82.0" stroke="#333" stroke-width="1.4" /><path d="M394.0 76.0L390.7 84.4L397.3 84.4Z" fill="#333"/>
+<line x1="408.0" y1="76.0" x2="408.0" y2="104.0" stroke="#0073e6" stroke-width="1.4" /><path d="M408.0 110.0L411.3 101.6L404.7 101.6Z" fill="#0073e6"/>
+<line x1="464.0" y1="110.0" x2="464.0" y2="82.0" stroke="#333" stroke-width="1.4" /><path d="M464.0 76.0L460.7 84.4L467.3 84.4Z" fill="#333"/>
+<line x1="478.0" y1="76.0" x2="478.0" y2="104.0" stroke="#0073e6" stroke-width="1.4" /><path d="M478.0 110.0L481.3 101.6L474.7 101.6Z" fill="#0073e6"/>
+<line x1="534.0" y1="110.0" x2="534.0" y2="82.0" stroke="#333" stroke-width="1.4" /><path d="M534.0 76.0L530.7 84.4L537.3 84.4Z" fill="#333"/>
+<line x1="548.0" y1="76.0" x2="548.0" y2="104.0" stroke="#0073e6" stroke-width="1.4" /><path d="M548.0 110.0L551.3 101.6L544.7 101.6Z" fill="#0073e6"/>
+<line x1="604.0" y1="110.0" x2="604.0" y2="82.0" stroke="#333" stroke-width="1.4" /><path d="M604.0 76.0L600.7 84.4L607.3 84.4Z" fill="#333"/>
+<line x1="618.0" y1="76.0" x2="618.0" y2="104.0" stroke="#0073e6" stroke-width="1.4" /><path d="M618.0 110.0L621.3 101.6L614.7 101.6Z" fill="#0073e6"/>
+<text x="10.0" y="190.0" fill="#000" font-weight="bold">(c) 순환 상태</text>
+<rect x="35" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="55.0" y="300.0" fill="#000" text-anchor="middle">I1</text><rect x="105" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="125.0" y="300.0" fill="#000" text-anchor="middle">I2</text><rect x="175" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="195.0" y="300.0" fill="#000" text-anchor="middle">I3</text><rect x="245" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="265.0" y="300.0" fill="#000" text-anchor="middle">I4</text>
+<circle cx="55" cy="230" r="15" fill="#fff" stroke="#0073e6"/>
+<text x="55.0" y="235.0" fill="#000" text-anchor="middle" font-size="13">s1</text>
+<line x1="50.0" y1="280.0" x2="50.0" y2="252.0" stroke="#333" stroke-width="1.4" /><path d="M50.0 246.0L46.7 254.4L53.3 254.4Z" fill="#333"/>
+<line x1="61.0" y1="246.0" x2="61.0" y2="274.0" stroke="#0073e6" stroke-width="1.4" /><path d="M61.0 280.0L64.3 271.6L57.7 271.6Z" fill="#0073e6"/>
+<line x1="70.0" y1="230.0" x2="104.0" y2="230.0" stroke="#333" stroke-width="1.4" /><path d="M110.0 230.0L101.6 226.7L101.6 233.3Z" fill="#333"/>
+<circle cx="125" cy="230" r="15" fill="#fff" stroke="#0073e6"/>
+<text x="125.0" y="235.0" fill="#000" text-anchor="middle" font-size="13">s2</text>
+<line x1="120.0" y1="280.0" x2="120.0" y2="252.0" stroke="#333" stroke-width="1.4" /><path d="M120.0 246.0L116.7 254.4L123.3 254.4Z" fill="#333"/>
+<line x1="131.0" y1="246.0" x2="131.0" y2="274.0" stroke="#0073e6" stroke-width="1.4" /><path d="M131.0 280.0L134.3 271.6L127.7 271.6Z" fill="#0073e6"/>
+<line x1="140.0" y1="230.0" x2="174.0" y2="230.0" stroke="#333" stroke-width="1.4" /><path d="M180.0 230.0L171.6 226.7L171.6 233.3Z" fill="#333"/>
+<circle cx="195" cy="230" r="15" fill="#fff" stroke="#0073e6"/>
+<text x="195.0" y="235.0" fill="#000" text-anchor="middle" font-size="13">s3</text>
+<line x1="190.0" y1="280.0" x2="190.0" y2="252.0" stroke="#333" stroke-width="1.4" /><path d="M190.0 246.0L186.7 254.4L193.3 254.4Z" fill="#333"/>
+<line x1="201.0" y1="246.0" x2="201.0" y2="274.0" stroke="#0073e6" stroke-width="1.4" /><path d="M201.0 280.0L204.3 271.6L197.7 271.6Z" fill="#0073e6"/>
+<line x1="210.0" y1="230.0" x2="244.0" y2="230.0" stroke="#333" stroke-width="1.4" /><path d="M250.0 230.0L241.6 226.7L241.6 233.3Z" fill="#333"/>
+<circle cx="265" cy="230" r="15" fill="#fff" stroke="#0073e6"/>
+<text x="265.0" y="235.0" fill="#000" text-anchor="middle" font-size="13">s4</text>
+<line x1="260.0" y1="280.0" x2="260.0" y2="252.0" stroke="#333" stroke-width="1.4" /><path d="M260.0 246.0L256.7 254.4L263.3 254.4Z" fill="#333"/>
+<line x1="271.0" y1="246.0" x2="271.0" y2="274.0" stroke="#0073e6" stroke-width="1.4" /><path d="M271.0 280.0L274.3 271.6L267.7 271.6Z" fill="#0073e6"/>
+<text x="365.0" y="190.0" fill="#000" font-weight="bold">(d) 전체 attention</text>
+<rect x="370" y="268" width="270" height="54" fill="#eef6fe" stroke="#0073e6"/>
+<rect x="380" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="400.0" y="300.0" fill="#000" text-anchor="middle">I1</text><rect x="450" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="470.0" y="300.0" fill="#000" text-anchor="middle">I2</text><rect x="520" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="540.0" y="300.0" fill="#000" text-anchor="middle">I3</text><rect x="590" y="280" width="40" height="30" fill="#fff" stroke="#333"/><text x="610.0" y="300.0" fill="#000" text-anchor="middle">I4</text>
+<path d="M400 280Q435.0 252 470 280" fill="none" stroke="#999"/>
+<path d="M400 280Q470.0 224 540 280" fill="none" stroke="#999"/>
+<path d="M470 280Q505.0 252 540 280" fill="none" stroke="#999"/>
+<path d="M400 280Q505.0 196 610 280" fill="none" stroke="#999"/>
+<path d="M470 280Q540.0 224 610 280" fill="none" stroke="#999"/>
+<path d="M540 280Q575.0 252 610 280" fill="none" stroke="#999"/>
+</svg>
+<figcaption>(a) DUSt3R, MASt3R. (b) Spann3R. (c) CUT3R. (d) Fast3R, VGGT, π³. (b), (c)의 파란 화살표는 읽기, 검은 화살표는 쓰기를 나타낸다.</figcaption>
+</figure>
+<div class="scroll"><table>
+<tr><th>방식</th><th>계산량</th><th>순차 입력</th><th>주요 문제</th></tr>
+<tr><td>(a) 쌍별 처리</td><td>쌍의 수에 비례</td><td>별도 설계 필요</td><td>후처리 최적화가 필요함</td></tr>
+<tr><td>(b) 외부 메모리</td><td>프레임당 메모리 크기에 비례</td><td>가능</td><td>누적 오차</td></tr>
+<tr><td>(c) 순환 상태</td><td>프레임당 일정</td><td>가능</td><td>누적 오차, 이전 정보의 손실</td></tr>
+<tr><td>(d) 전체 attention</td><td>토큰 수의 제곱</td><td>불가 (causal 변형 필요)</td><td>메모리</td></tr>
+</table></div>
+
+<h2 id="s9">9. 순차 입력: Spann3R, CUT3R, StreamVGGT</h2>
+<h3>Spann3R</h3>
+<p>이전 프레임의 특징을 메모리에 저장하고, 새 프레임은 메모리를 cross-attention으로 읽어 공통 좌표계의 pointmap을 직접 출력한다. Global alignment가 필요 없다. 메모리는 최근 5프레임의 working memory와, 사용 빈도가 높은 토큰만 남기는 long-term memory로 구성된다. RTX 4090에서 224px 입력으로 약 65 FPS이다. 긴 시퀀스에서 누적 오차가 생기고 loop closure가 없다.</p>
+<h3>CUT3R</h3>
+<p>장면 정보를 768개의 상태 토큰에 저장하는 순환 모델이다. 프레임마다 두 디코더가 상태 갱신과 상태 읽기를 동시에 수행한다. 출력은 다음과 같으며 모두 metric 스케일이다.</p>
+<ul>
+<li>현재 카메라 좌표의 pointmap</li>
+<li>월드 좌표(첫 프레임)의 pointmap</li>
+<li>카메라 자세</li>
+</ul>
+<p>가상 카메라의 raymap을 입력하면 상태를 읽어 관측하지 않은 시점의 pointmap과 색을 예측한다. 정적 장면과 동적 장면을 포함한 32개 데이터셋으로 학습했다. A100에서 약 17 FPS이다. 긴 시퀀스에서 누적 오차가 생기고, 관측하지 않은 영역의 예측은 흐리다.</p>
+<h3>StreamVGGT</h3>
+<p>VGGT의 전체 attention을 causal attention으로 바꾸고 이전 프레임의 key와 value를 캐시에 저장한다. 원래의 VGGT를 teacher로 하여 증류한다. 새 프레임만 처리하면 되지만 캐시가 프레임 수에 비례하여 커진다.</p>
+
+<h2 id="s10">10. 동적 장면: MonST3R</h2>
+<p>DUSt3R는 정적 장면으로 학습되어 움직이는 물체가 있으면 정렬에 실패한다. MonST3R는 시점 $t$마다 그 순간의 형상을 나타내는 pointmap을 예측하도록 정의를 바꾼다. 움직이는 물체의 점은 시점마다 다른 위치에 놓이며, 좌표계는 카메라 움직임만 보정한다.</p>
+<p>동적 장면의 정답 데이터는 적으므로 인코더를 고정하고 디코더와 헤드만 fine-tuning한다. PointOdyssey, TartanAir, Spring, Waymo를 사용한다. 비디오 전체는 다음 세 항으로 최적화한다.</p>
+<ul>
+<li>정렬: 쌍별 pointmap을 월드 좌표에 정렬한다.</li>
+<li>Smoothness: 인접한 시점의 카메라 자세 변화를 제한한다.</li>
+<li>Flow: 정적인 영역에서 카메라 움직임으로 계산한 flow와 추정한 optical flow를 일치시킨다.</li>
+</ul>
+<p>카메라 움직임으로 설명되지 않는 flow가 있는 영역을 동적 영역으로 판별할 수 있다.</p>
+
+<h2 id="s11">11. 전체 attention: Fast3R, VGGT, π³</h2>
+<h3>Fast3R</h3>
+<p>모든 이미지의 토큰을 24층 transformer에 함께 입력한다. 출력은 각 카메라 좌표의 local pointmap과 첫 카메라 좌표의 global pointmap이다. 20장으로 학습하고, 이미지 번호의 위치 임베딩을 1000개 중에서 무작위로 추출하여 더 많은 이미지에 대응한다. 32장 처리 시간은 0.5초이며 DUSt3R는 129초이다.</p>
+<h3>VGGT</h3>
+<p>약 12억 개의 파라미터를 가진 transformer로, 이미지 한 장부터 수백 장까지 입력받아 모든 3D 값을 한 번에 출력한다.</p>
+<ul>
+<li>입력: DINOv2 패치 토큰에 이미지마다 카메라 토큰 1개, register 토큰 4개를 추가한다.</li>
+<li>Alternating attention: 이미지 내부의 frame attention과 모든 이미지에 대한 global attention을 번갈아 적용한다. 24개 블록이며 cross-attention은 사용하지 않는다.</li>
+<li>좌표계: 첫 이미지의 카메라가 월드 좌표이다. 첫 이미지에만 별도의 학습 토큰을 사용한다.</li>
+<li>출력: 카메라(쿼터니언, 이동, 시야각), depth map, pointmap, tracking 특징.</li>
+</ul>
+$$\mathcal{L}=\mathcal{L}_{\text{camera}}+\mathcal{L}_{\text{depth}}+\mathcal{L}_{\text{pmap}}+0.05\,\mathcal{L}_{\text{track}}$$
+<p>카메라와 depth로 pointmap을 계산할 수 있으므로 출력은 중복된다. 중복된 값을 함께 학습하면 정확도가 높아진다. 추론에서는 depth와 카메라로 계산한 점이 pointmap 헤드의 출력보다 정확하다(ETH3D overall 0.677, 0.709).</p>
+<p>H100에서 336×518 입력에 대한 backbone의 시간과 메모리는 다음과 같다.</p>
+<div class="scroll"><table>
+<tr><th>이미지 수</th><th>1</th><th>10</th><th>50</th><th>200</th></tr>
+<tr><td>시간 (초)</td><td>0.04</td><td>0.14</td><td>1.04</td><td>8.75</td></tr>
+<tr><td>메모리 (GB)</td><td>1.88</td><td>3.63</td><td>11.41</td><td>40.63</td></tr>
+</table></div>
+<p>DTU overall 오차는 0.382로 DUSt3R의 1.741보다 작다. Bundle adjustment를 추가하면 자세 정확도가 더 높아진다(RealEstate10K AUC@30 85.3에서 93.5). Fisheye와 파노라마 이미지는 지원하지 않으며, 이미지 회전이 크거나 비강체 변형이 큰 경우 성능이 낮아진다.</p>
+<h3>π³</h3>
+<p>첫 이미지를 기준 좌표계로 사용하면 어떤 이미지를 첫 번째로 두는지에 따라 결과가 달라진다. π³는 기준 이미지를 제거하고 permutation equivariance를 만족하도록 설계했다. 입력 순서를 바꾸면 출력의 순서만 같은 방식으로 바뀐다.</p>
+$$\phi(P_\pi(S))=P_\pi(\phi(S))$$
+<ul>
+<li>이미지 번호의 위치 임베딩과 기준 이미지용 토큰을 사용하지 않는다.</li>
+<li>출력은 각 카메라 좌표의 pointmap $X_i$와 카메라 자세 $T_i$이다.</li>
+<li>모든 이미지에 공통인 스케일 $s^*$ 하나를 정답에 맞춰 구한 뒤 pointmap 손실을 계산한다.</li>
+<li>월드 좌표가 정의되지 않으므로 자세는 상대 자세 $T_i^{-1}T_j$로 학습한다.</li>
+</ul>
+<p>첫 이미지를 바꿔 가며 측정한 DTU accuracy의 표준편차는 0.003이고 VGGT는 0.033이다.</p>
+
+<h2 id="s12">12. 출력 표현의 분해: MapAnything, Depth Anything 3, VGGT-Ω</h2>
+<p>Pointmap은 내부 파라미터, 깊이, 자세, 스케일을 하나의 값에 섞어 표현한다. 이후의 모델은 이를 분리하여 예측한다.</p>
+<h3>MapAnything</h3>
+<p>이미지 $i$의 점을 ray 방향 $r_i$, ray를 따른 깊이 $d_i$, 자세 $(R_i,t_i)$, 전체 스케일 $m$으로 분해한다.</p>
+$$X_i=m\,(R_i\,(d_i\,r_i)+t_i)$$
+<p>내부 파라미터, 자세, 깊이가 주어지면 입력으로 사용할 수 있다. 데이터셋마다 정답이 일부만 있어도 해당 항만 학습할 수 있다. 픽셀별 ray를 사용하므로 중심 투영 카메라를 표현할 수 있다. 논문에서 fisheye 성능은 평가하지 않았다.</p>
+<h3>Depth Anything 3</h3>
+<p>출력을 depth map과 ray map으로 줄인 모델이다. Ray map은 픽셀마다 원점 $t$와 방향 $d=RK^{-1}p$를 저장한 6채널 배열이다.</p>
+$$X=t+D(u,v)\,d$$
+<p>특수한 구조 없이 DINOv2 transformer 하나를 사용한다. 앞쪽 층은 이미지 내부 attention, 뒤쪽 층은 이미지 간 attention과 이미지 내부 attention을 번갈아 적용한다. 합성 데이터로 학습한 teacher의 depth를 실제 데이터의 정답에 맞춰 정렬하여 pseudo-label로 사용한다. VGGT 대비 자세 정확도 35.7%, 기하 정확도 23.6% 향상을 보고했다(arXiv 최신판 초록 기준).</p>
+<h3>VGGT-Ω</h3>
+<p>VGGT를 더 많은 데이터로 학습하기 위해 구조를 수정한 모델이다(CVPR 2026).</p>
+<ul>
+<li>Register attention: global attention 층의 25%를, 이미지마다 있는 소수의 register 토큰끼리만 정보를 교환하는 층으로 바꾼다.</li>
+<li>Dense 헤드를 하나로 줄이고, 나머지 출력은 학습용 손실로만 사용한다.</li>
+<li>학습 메모리가 VGGT의 약 30%로 줄어 15배 많은 지도 데이터와 라벨 없는 비디오를 사용한다.</li>
+<li>정적 장면과 동적 장면을 모두 대상으로 한다.</li>
+</ul>
+
+<h2 id="s13">13. 긴 시퀀스와 좌표계의 모호성</h2>
+<p>전체 attention 모델은 메모리 때문에 한 번에 처리할 수 있는 이미지 수가 제한된다. 긴 비디오는 겹치는 구간(submap)으로 나눠 추론한 뒤 정합한다. 필요한 변환은 출력의 모호성에 따라 다르다.</p>
+<div class="scroll"><table>
+<tr><th>변환</th><th>자유도</th><th>사용하는 경우</th></tr>
+<tr><td>SE(3)</td><td>6</td><td>metric 스케일이 정확한 경우</td></tr>
+<tr><td>Sim(3)</td><td>7</td><td>스케일이 구간마다 다른 경우</td></tr>
+<tr><td>SL(4)</td><td>15</td><td>내부 파라미터의 오차로 사영 왜곡이 있는 경우</td></tr>
+</table></div>
+<p>VGGT-SLAM은 캘리브레이션되지 않은 카메라에서 VGGT의 출력에 사영 모호성이 남을 수 있음을 보이고, submap 사이의 변환을 SL(4)에서 최적화한다. 자유도가 크면 누적 오차도 커지므로, VGGT-SLAM 2.0은 그래프 구성을 바꿔 15자유도의 누적 오차를 제거했다.</p>
+
+<h2 id="s14">14. 모델 비교</h2>
+<div class="scroll"><table>
+<tr><th>모델</th><th>발표</th><th>입력</th><th>기준 좌표계</th><th>스케일</th><th>주요 변경점</th></tr>
+<tr><td>DUSt3R</td><td>CVPR 2024</td><td>2장</td><td>이미지 1</td><td>상대</td><td>pointmap 회귀</td></tr>
+<tr><td>MASt3R</td><td>ECCV 2024</td><td>2장</td><td>이미지 1</td><td>metric</td><td>매칭 헤드</td></tr>
+<tr><td>MASt3R-SfM</td><td>3DV 2025</td><td>다수</td><td>전역 최적화</td><td>상대</td><td>희소 그래프, 재투영 오차</td></tr>
+<tr><td>Spann3R</td><td>3DV 2025</td><td>순차</td><td>첫 이미지</td><td>상대</td><td>외부 메모리</td></tr>
+<tr><td>MonST3R</td><td>ICLR 2025</td><td>2장</td><td>이미지 1</td><td>상대</td><td>동적 장면</td></tr>
+<tr><td>CUT3R</td><td>CVPR 2025</td><td>순차</td><td>첫 이미지</td><td>metric</td><td>순환 상태</td></tr>
+<tr><td>Fast3R</td><td>CVPR 2025</td><td>다수</td><td>첫 이미지</td><td>상대</td><td>전체 attention</td></tr>
+<tr><td>MASt3R-SLAM</td><td>CVPR 2025</td><td>순차</td><td>전역 최적화</td><td>Sim(3)</td><td>실시간 SLAM</td></tr>
+<tr><td>VGGT</td><td>CVPR 2025</td><td>다수</td><td>첫 이미지</td><td>상대</td><td>카메라, depth, pointmap, track 동시 출력</td></tr>
+<tr><td>π³</td><td>ICLR 2026</td><td>다수</td><td>없음</td><td>상대</td><td>permutation equivariance</td></tr>
+<tr><td>MapAnything</td><td>3DV 2026</td><td>다수</td><td>첫 이미지</td><td>metric</td><td>분해된 표현, 선택적 기하 입력</td></tr>
+<tr><td>Depth Anything 3</td><td>ICLR 2026</td><td>다수</td><td>공통 좌표</td><td>상대</td><td>depth와 ray map</td></tr>
+<tr><td>VGGT-Ω</td><td>CVPR 2026</td><td>다수</td><td>첫 이미지</td><td>상대</td><td>register attention, 데이터 확장</td></tr>
+</table></div>
+<h3>선택 기준</h3>
+<ul>
+<li>이미지 두 장의 정밀한 대응점: MASt3R</li>
+<li>정적 이미지 수 장에서 수십 장: VGGT, π³, Depth Anything 3</li>
+<li>실시간 비디오: CUT3R, StreamVGGT, MASt3R-SLAM</li>
+<li>카메라 파라미터가 일부 주어진 경우: MapAnything</li>
+<li>최고 정밀도: 위 모델의 출력을 초기값으로 사용하고 bundle adjustment를 적용한다.</li>
+</ul>
+
+<h2 id="s15">15. NumPy 구현</h2>
+<p>정답 pointmap에 노이즈(표준편차 5mm)를 더해 모델 출력으로 가정하고, 초점거리, 상대 자세, 대응점을 계산한다. 파일: <a href="pointmap_demo.py">pointmap_demo.py</a>.</p>
+<pre><code>import numpy as np
+from scipy.spatial import cKDTree
+
+W, H, f = 64, 48, 60.0
+u, v = np.meshgrid(np.arange(W) - (W - 1) / 2, np.arange(H) - (H - 1) / 2)
+rays = np.stack([u / f, v / f, np.ones_like(u)], -1).reshape(-1, 3)
+
+def pointmap(R, C):
+    """방 내부를 보는 카메라(c2w 회전 R, 위치 C)의 월드 좌표 pointmap"""
+    d = rays @ R.T
+    lo, hi = np.array([-3, -1.6, -2.5]), np.array([3, 1.4, 6.0])
+    t = np.where(d &gt; 0, (hi - C) / np.where(d == 0, 1e-12, d), (lo - C) / np.where(d == 0, 1e-12, d))
+    return C + d * t.min(1, keepdims=True)
+
+def focal(X, iters=20):
+    """Weiszfeld 반복으로 초점거리 추정"""
+    p = np.c_[u.ravel(), v.ravel()]
+    q = X[:, :2] / X[:, 2:]
+    w = np.ones(len(X))
+    for _ in range(iters):
+        f = (w * (p * q).sum(1)).sum() / (w * (q * q).sum(1)).sum()
+        w = 1 / np.maximum(np.linalg.norm(p - f * q, axis=1), 1e-6)
+    return f
+
+def procrustes(A, B):
+    """B = s R A + t 를 만족하는 닮음변환 (Umeyama)"""
+    a, b = A.mean(0), B.mean(0)
+    U, S, Vt = np.linalg.svd((B - b).T @ (A - a))
+    D = np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))])
+    R = U @ D @ Vt
+    s = (S * np.diag(D)).sum() / ((A - a) ** 2).sum()
+    return s, R, b - s * R @ a
+
+# 카메라 1은 월드 원점, 카메라 2는 오른쪽으로 1.2 이동 후 -25도 회전
+a = np.deg2rad(-25)
+R2 = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+C2 = np.array([1.2, 0, 0.3])
+X1, X2 = pointmap(np.eye(3), np.zeros(3)), pointmap(R2, C2)
+
+noise = lambda X: X + np.random.default_rng(0).normal(0, 0.005, X.shape)
+X11, X21 = noise(X1), noise(X2)                 # 쌍 (1,2)의 출력: 카메라 1 좌표
+X12 = noise((X1 - C2) @ R2) * 0.7               # 쌍 (2,1)의 출력: 카메라 2 좌표, 다른 스케일
+
+print("초점거리:", round(focal(X11), 2))
+
+s, R, t = procrustes(X11, X12)                  # 카메라 1 -&gt; 카메라 2
+err = np.rad2deg(np.arccos(np.clip((np.trace(R @ R2) - 1) / 2, -1, 1)))
+print(f"스케일: {s:.3f}, 회전 오차: {err:.3f}도, 카메라 2 위치: {(-R.T @ t / s).round(3)}")
+
+d12, n12 = cKDTree(X21).query(X11)
+_, n21 = cKDTree(X11).query(X21)
+mutual = (n21[n12] == np.arange(len(X11))) &amp; (d12 &lt; 0.1)
+proj = (X1[mutual] - C2) @ R2                   # 정답 대응 위치
+gt = proj[:, :2] / proj[:, 2:] * f
+px = np.c_[u.ravel(), v.ravel()][n12[mutual]]
+print(f"대응점: {mutual.sum()}개, 중앙값 오차: {np.median(np.linalg.norm(px - gt, axis=1)):.2f} px")</code></pre>
+<p>출력:</p>
+<pre><code>초점거리: 60.0
+스케일: 0.700, 회전 오차: 0.004도, 카메라 2 위치: [ 1.2 -0.   0.3]
+대응점: 1688개, 중앙값 오차: 0.32 px</code></pre>
+<p>설정한 값(초점거리 60, 스케일 0.7, 카메라 2 위치 (1.2, 0, 0.3))이 복원된다.</p>
+
+<h2 id="s16">16. 사용 시 주의사항</h2>
+<ul>
+<li>좌표계: 출력 자세가 world-to-camera인지 camera-to-world인지 확인한다. VGGT는 world-to-camera, CUT3R와 π³는 camera-to-world를 출력한다.</li>
+<li>스케일: 상대 스케일 모델의 출력은 실행할 때마다 크기가 다르다. 평가 전에 정답에 맞춰 정렬한다.</li>
+<li>Confidence: 하늘과 반사면의 점은 임계값으로 제거한다.</li>
+<li>전처리: resize와 crop이 적용된 이미지 기준의 $K$가 출력된다. 원본 해상도로 환산해야 한다.</li>
+<li>카메라 모델: 대부분 pinhole 이미지로 학습되었다. Fisheye 이미지는 undistort한 뒤 사용한다.</li>
+<li>라이선스: 가중치의 라이선스는 모델마다 다르다. MapAnything은 Apache 2.0과 CC BY-NC 4.0 가중치를 구분하여 제공한다.</li>
+</ul>
+
+<h2 id="s17">17. 참고자료</h2>
+<ul>
+<li>S. Wang et al., <a href="https://arxiv.org/abs/2312.14132">DUSt3R: Geometric 3D Vision Made Easy</a>, CVPR 2024</li>
+<li>V. Leroy et al., <a href="https://arxiv.org/abs/2406.09756">Grounding Image Matching in 3D with MASt3R</a>, ECCV 2024</li>
+<li>B. Duisterhof et al., <a href="https://arxiv.org/abs/2409.19152">MASt3R-SfM</a>, 3DV 2025</li>
+<li>H. Wang, L. Agapito, <a href="https://arxiv.org/abs/2408.16061">3D Reconstruction with Spatial Memory (Spann3R)</a>, 3DV 2025</li>
+<li>J. Zhang et al., <a href="https://arxiv.org/abs/2410.03825">MonST3R</a>, ICLR 2025</li>
+<li>R. Murai et al., <a href="https://arxiv.org/abs/2412.12392">MASt3R-SLAM</a>, CVPR 2025</li>
+<li>Q. Wang et al., <a href="https://arxiv.org/abs/2501.12387">Continuous 3D Perception Model with Persistent State (CUT3R)</a>, CVPR 2025</li>
+<li>J. Yang et al., <a href="https://arxiv.org/abs/2501.13928">Fast3R</a>, CVPR 2025</li>
+<li>J. Wang et al., <a href="https://arxiv.org/abs/2503.11651">VGGT: Visual Geometry Grounded Transformer</a>, CVPR 2025</li>
+<li>Y. Wang et al., <a href="https://arxiv.org/abs/2507.13347">π³: Permutation-Equivariant Visual Geometry Learning</a>, ICLR 2026</li>
+<li>D. Zhuo et al., Streaming Visual Geometry Transformer (StreamVGGT), ICLR 2026</li>
+<li>N. Keetha et al., <a href="https://arxiv.org/abs/2509.13414">MapAnything</a>, 3DV 2026</li>
+<li>H. Lin et al., <a href="https://arxiv.org/abs/2511.10647">Depth Anything 3</a>, ICLR 2026</li>
+<li>J. Wang et al., <a href="https://arxiv.org/abs/2605.15195">VGGT-Ω</a>, CVPR 2026</li>
+<li>D. Maggio et al., <a href="https://arxiv.org/abs/2505.12549">VGGT-SLAM</a>, NeurIPS 2025, <a href="https://arxiv.org/abs/2601.19887">VGGT-SLAM 2.0</a></li>
+<li>W. Zhang et al., <a href="https://arxiv.org/abs/2507.08448">Review of Feed-forward 3D Reconstruction: From DUSt3R to VGGT</a></li>
+</ul>
+<p class="credit">그림은 직접 제작한 것이다. 수치는 각 논문에서 인용했으며 논문마다 측정 환경이 다르다.</p>
+</main>
+</body>
+</html>

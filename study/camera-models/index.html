@@ -213,10 +213,24 @@ $$r=f\tan\theta$$
 </ul>
 
 <h2 id="s3">3. 동차좌표</h2>
-<p>$x=fX/Z$는 나눗셈을 포함하므로 행렬 곱만으로 표현할 수 없다. 동차좌표(homogeneous coordinates)는 좌표를 하나 추가하고 마지막 성분으로 나누는 연산을 끝으로 미룬 표현이다.</p>
-$$(u,v)\;\to\;\begin{bmatrix}u\\v\\1\end{bmatrix},\qquad \begin{bmatrix}a\\b\\c\end{bmatrix}\;\to\;\left(\frac ac,\frac bc\right)$$
-<p>0이 아닌 상수를 곱한 동차좌표는 같은 점을 나타낸다. 예를 들어 $(2,4,2)$와 $(1,2,1)$은 모두 $(1,2)$이다.</p>
-<p>3D 점을 $(X,Y,Z,1)$로 쓰면 회전과 이동을 하나의 행렬 곱으로 표현할 수 있다.</p>
+<p>투영은 3D 점 $(X,Y,Z)$가 주어졌을 때 이미지에서의 위치 $(x,y)$를 구하는 계산이다. 입력은 $X,Y,Z$이고 출력은 $x,y$이다. $x$는 이미지 평면의 가로 좌표, $y$는 세로 좌표이다.</p>
+$$x=f\frac XZ,\qquad y=f\frac YZ$$
+<h3>나눗셈이 있는 이유</h3>
+<p>같은 크기의 물체도 멀리 있으면 작게 보인다. 2절의 닮음비에서 상의 크기는 깊이 $Z$에 반비례하므로 $Z$로 나눈다. 예를 들어 $f=1$, $X=1$일 때 $Z=2$이면 $x=0.5$, $Z=4$이면 $x=0.25$이다.</p>
+<h3>행렬 곱으로 표현할 수 없는 이유</h3>
+<p>행렬 곱의 출력은 입력에 상수를 곱해 더한 값이다.</p>
+$$x=aX+bY+cZ\qquad(a,b,c\text{는 상수})$$
+<p>$X/Z$는 입력을 다른 입력으로 나눈 값이므로 이 형태로 쓸 수 없다. 또한 행렬 곱에서는 입력을 2배 하면 출력도 2배가 되지만, 투영에서는 $(2X,2Y,2Z)$와 $(X,Y,Z)$의 $x$가 같다.</p>
+<h3>행렬 곱으로 표현하려는 이유</h3>
+<p>회전, 이동, $K$는 모두 행렬로 표현된다. 투영도 행렬이면 전체 과정을 행렬 하나로 합칠 수 있고($P=K[R\mid t]$, 7절), 카메라 파라미터를 선형 방정식으로 구할 수 있다.</p>
+<h3>나눗셈의 분리</h3>
+<p>동차좌표(homogeneous coordinates)는 나눗셈을 마지막 단계로 분리한다. 먼저 행렬 곱으로 분자와 분모를 각각 계산한다.</p>
+$$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}=\begin{bmatrix}f&0&0\\0&f&0\\0&0&1\end{bmatrix}\begin{bmatrix}X\\Y\\Z\end{bmatrix}$$
+<p>그다음 마지막 성분으로 나눈다.</p>
+$$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}\;\to\;\left(\frac{fX}{Z},\ \frac{fY}{Z}\right)=(x,y)$$
+<p>일반적으로 2D 점 $(u,v)$는 $(u,v,1)$로 쓰고, $(a,b,c)$는 2D 점 $(a/c,\,b/c)$를 나타낸다. 따라서 0이 아닌 상수를 곱해도 같은 점이다. 예를 들어 $(2,4,2)$와 $(1,2,1)$은 모두 $(1,2)$이다. 이는 한 ray 위의 모든 3D 점이 같은 픽셀에 투영되는 성질에 대응한다.</p>
+<h3>이동의 표현</h3>
+<p>이동 $X+t$도 상수를 더하는 연산이므로 $3\times3$ 행렬 곱으로 표현할 수 없다. 3D 점에 1을 추가해 $(X,Y,Z,1)$로 쓰면 $t$가 이 1에 곱해져 더해지므로, 회전과 이동을 하나의 행렬 곱 $[R\mid t]$로 표현할 수 있다.</p>
 
 <h2 id="s4">4. 좌표계</h2>
 <p>3D 점은 세 번의 변환을 거쳐 픽셀 좌표가 된다.</p>
@@ -254,7 +268,23 @@ $$X_{c}=R\,X_{w}+t\qquad\Longleftrightarrow\qquad X_c=[R\mid t]\begin{bmatrix}X_
 <li>$t$ ($3\times1$): 이동 벡터. 회전 후에 더한다.</li>
 <li>$[R\mid t]$ ($3\times4$): $R$과 $t$를 열 방향으로 연결한 행렬이다.</li>
 </ul>
-<p>자유도는 회전 3, 이동 3으로 총 6이다. $R$의 원소는 9개이나 $R^\top R=I$, $\det R=1$을 만족해야 하므로 자유도는 3이다. 역행렬은 $R^{-1}=R^\top$이다.</p>
+<p>자유도는 회전 3, 이동 3으로 총 6이다.</p>
+<h3>$R^\top=R^{-1}$인 이유</h3>
+<p>$R$의 열을 $r_1,r_2,r_3$이라 한다. $R\,(1,0,0)^\top=r_1$이므로 각 열은 좌표축을 회전한 결과이다. 회전은 길이와 각도를 바꾸지 않는다. 좌표축은 길이가 1이고 서로 수직이므로, 회전한 $r_1,r_2,r_3$도 길이가 1이고 서로 수직이다.</p>
+$$r_i\cdot r_i=1,\qquad r_i\cdot r_j=0\quad(i\ne j)$$
+<p>$R^\top R$의 $(i,j)$ 원소는 $R^\top$의 $i$행($=r_i$)과 $R$의 $j$열($=r_j$)의 내적이다. 따라서 대각 원소는 1, 나머지는 0이다.</p>
+$$R^\top R=\begin{bmatrix}r_1\cdot r_1&r_1\cdot r_2&r_1\cdot r_3\\r_2\cdot r_1&r_2\cdot r_2&r_2\cdot r_3\\r_3\cdot r_1&r_3\cdot r_2&r_3\cdot r_3\end{bmatrix}=I$$
+<p>$R$에 곱해서 $I$가 되는 행렬이 역행렬이므로 $R^{-1}=R^\top$이다. 회전 행렬이 아닌 일반 행렬에서는 성립하지 않는다.</p>
+<p>2차원의 예: $\theta$ 회전의 역은 $-\theta$ 회전이다. $\cos(-\theta)=\cos\theta$, $\sin(-\theta)=-\sin\theta$를 대입하면 전치와 같다.</p>
+$$R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix},\qquad R(-\theta)=\begin{bmatrix}\cos\theta&\sin\theta\\-\sin\theta&\cos\theta\end{bmatrix}=R(\theta)^\top$$
+<h3>회전의 자유도가 3인 이유</h3>
+<p>$R$의 원소는 9개이다. $R^\top R=I$는 다음 6개의 식이다.</p>
+<ul>
+<li>길이 조건 3개: $r_1\cdot r_1=1$, $r_2\cdot r_2=1$, $r_3\cdot r_3=1$</li>
+<li>수직 조건 3개: $r_1\cdot r_2=0$, $r_1\cdot r_3=0$, $r_2\cdot r_3=0$</li>
+</ul>
+<p>$r_2\cdot r_1$은 $r_1\cdot r_2$와 같으므로 따로 세지 않는다. 자유롭게 정할 수 있는 값은 $9-6=3$개이다. 회전축의 방향(2)과 회전각(1)으로 세어도 3이다.</p>
+<p>$R^\top R=I$이면 $(\det R)^2=1$이므로 $\det R$은 $1$ 또는 $-1$이다. $-1$은 거울 반사를 포함한 변환이다. $\det R=1$은 두 경우 중 회전을 고르는 조건이므로 자유도를 줄이지 않는다.</p>
 <h3>$t$와 카메라 위치</h3>
 <p>$X_w=0$이면 $X_c=t$이다. 즉 $t$는 카메라 위치가 아니라 카메라 좌표로 나타낸 월드 원점이다. 카메라 위치 $C$는 카메라 좌표가 $0$인 월드 점이다.</p>
 $$0=RC+t\quad\Rightarrow\quad C=-R^\top t$$
@@ -269,7 +299,42 @@ $$0=RC+t\quad\Rightarrow\quad C=-R^\top t$$
 <p>OpenCV와 COLMAP은 w2c를 사용한다. NeRF 계열 데이터는 주로 c2w를 사용한다.</p>
 
 <h2 id="s6">6. 내부 파라미터 $K$</h2>
-<p>내부 파라미터(intrinsic)는 정규화 좌표를 픽셀 좌표로 변환한다. Pinhole의 정규화 좌표는 $(x,y)=(X/Z,\,Y/Z)$이다. $K$는 카메라의 위치나 방향과 무관하다.</p>
+<p>투영 결과를 나타내는 좌표는 두 가지이다. 내부 파라미터(intrinsic) $K$는 첫 번째 좌표를 두 번째 좌표로 바꾼다.</p>
+<ul>
+<li>정규화 좌표 $(x,y)=(X/Z,\,Y/Z)$: 카메라 앞 거리 1에 놓은 평면에서의 위치이다. 원점은 광축이 지나는 이미지 중앙 부근이고 픽셀 단위가 아니다. $x=0.2$는 앞으로 1만큼 갈 때 오른쪽으로 0.2만큼 가는 방향을 뜻한다. 렌즈나 해상도와 무관하다.</li>
+<li>픽셀 좌표 $(u,v)$: 이미지 파일에서의 위치이다. 원점은 이미지의 왼쪽 위이고 단위는 픽셀이다.</li>
+</ul>
+<p>두 좌표는 같은 점을 단위와 원점만 다르게 나타낸 것이다. 따라서 변환은 단위를 바꾸는 곱셈과 원점을 옮기는 덧셈으로 이루어진다.</p>
+$$u=f_x\,x+c_x,\qquad v=f_y\,y+c_y$$
+<figure class="scroll">
+<svg viewBox="0 0 700 285" width="700" style="min-width:600px" role="img" aria-label="같은 이미지를 정규화 좌표와 픽셀 좌표로 나타낸 그림" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
+<rect x="50" y="60" width="256" height="192" fill="#f7f7f7" stroke="#333"/>
+<path d="M50 156H306M178 60V252" stroke="#999"/>
+<circle cx="178" cy="156" r="4"/>
+<text x="170" y="148" text-anchor="end" fill="#000" font-size="15">(0, 0)</text>
+<text x="227" y="190" text-anchor="start" fill="#d1495b" font-size="15">(0.2, 0.1)</text>
+<text x="178" y="30" text-anchor="middle" fill="#000" font-size="15">정규화 좌표</text>
+<text x="50" y="272" text-anchor="middle" fill="#555" font-size="13">-0.64</text>
+<text x="306" y="272" text-anchor="middle" fill="#555" font-size="13">0.64</text>
+<text x="178" y="272" text-anchor="middle" fill="#555" font-size="13">0</text>
+<circle cx="218" cy="176" r="5" fill="#d1495b"/>
+<rect x="400" y="60" width="256" height="192" fill="#f7f7f7" stroke="#333"/>
+<circle cx="400" cy="60" r="4"/>
+<text x="408" y="78" text-anchor="start" fill="#000" font-size="15">(0, 0)</text>
+<circle cx="528" cy="156" r="4" fill="#0073e6"/>
+<text x="520" y="148" text-anchor="end" fill="#0073e6" font-size="15">(320, 240)</text>
+<text x="577" y="190" text-anchor="start" fill="#d1495b" font-size="15">(420, 290)</text>
+<text x="528" y="30" text-anchor="middle" fill="#000" font-size="15">픽셀 좌표 (640×480)</text>
+<text x="400" y="272" text-anchor="middle" fill="#555" font-size="13">0</text>
+<text x="656" y="272" text-anchor="middle" fill="#555" font-size="13">640</text>
+<circle cx="568" cy="176" r="5" fill="#d1495b"/>
+<path d="M322 156H376" stroke="#0073e6" stroke-width="2"/><path d="M386 156l-11-5v10z" fill="#0073e6"/>
+<text x="353" y="146" text-anchor="middle" fill="#0073e6" font-size="15">K</text>
+</svg>
+<figcaption>같은 점의 두 좌표. $f_x=f_y=500$, $c_x=320$, $c_y=240$이다.</figcaption>
+</figure>
+<p>위 그림에서 $x=0.2$는 중앙에서 오른쪽으로 $500\times0.2=100$픽셀이다. 중앙이 320번째 픽셀이므로 $u=320+100=420$이다. 같은 방법으로 $v=240+500\times0.1=290$이다.</p>
+<p>$f_x$는 정규화 좌표 1이 몇 픽셀인지를 나타내는 배율이고, $(c_x,c_y)$는 정규화 좌표의 원점이 놓이는 픽셀이다. 이 값은 렌즈와 센서가 결정하므로 카메라를 움직여도 변하지 않는다. 행렬로 쓰면 다음과 같다. 픽셀 축의 기울기를 나타내는 항 $s$도 포함하지만 대부분 0이다.</p>
 $$K=\begin{bmatrix}f_x&s&c_x\\0&f_y&c_y\\0&0&1\end{bmatrix},\qquad u=f_x\,x+s\,y+c_x,\quad v=f_y\,y+c_y$$
 <div class="scroll"><table>
 <tr><th>기호</th><th>이름</th><th>의미</th></tr>
