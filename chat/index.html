@@ -41,12 +41,13 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 #page::before{left:64px;border-width:0 1px 1px 0}
 #page::after{right:64px;border-width:0 0 1px 1px}
 #log{list-style:none;margin:0;padding:0}
-#log li{white-space:pre-wrap;overflow-wrap:anywhere}
+#log li{white-space:pre-wrap;overflow-wrap:anywhere;position:relative;padding-right:52px}
+#log li.old{padding-right:92px}
 .who::after{content:": "}
 .me .who{font-weight:700}
 .wait{opacity:.45}
 .txt a{color:inherit}
-#log time{display:none}
+#log time{position:absolute;right:0;top:0;height:calc(var(--pt)*var(--px)*1.6);display:flex;align-items:center;font-size:13px;line-height:1;color:#6b6b6b;white-space:nowrap}
 #note{margin:0;color:#777}
 #form{display:flex;align-items:flex-end;scroll-margin:60px}
 #msg{flex:1;display:block;border:0;outline:0;background:none;padding:0;margin:0;resize:none;overflow:hidden;height:1.6em;line-height:1.6;caret-color:#000}
@@ -163,7 +164,9 @@ function add(m,wait){
     if(part.startsWith('https://')){const a=document.createElement('a');a.href=part;a.textContent=part;a.target='_blank';a.rel='noopener noreferrer';txt.append(a)}
     else txt.append(part);
   }
-  li.title=new Date(m.a).toLocaleString('ko-KR');tm.textContent=new Date(m.a).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  li.title=new Date(m.a).toLocaleString('ko-KR');const at=new Date(m.a),old=at.toDateString()!==new Date().toDateString();
+  tm.textContent=(old?`${at.getMonth()+1}/${at.getDate()} `:'')+at.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  if(old)li.classList.add('old');
   li.append(who,txt,tm);
   const x={i:m.i,u:m.u,t:m.t,a:m.a,li,wait};
   const n=list.findIndex(y=>y.a>x.a||(y.a===x.a&&y.i>x.i));
