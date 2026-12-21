@@ -274,9 +274,24 @@ $$X_{c}=R\,X_{w}+t\qquad\Longleftrightarrow\qquad X_c=[R\mid t]\begin{bmatrix}X_
 $$r_i\cdot r_i=1,\qquad r_i\cdot r_j=0\quad(i\ne j)$$
 <p>$R^\top R$의 $(i,j)$ 원소는 $R^\top$의 $i$행($=r_i$)과 $R$의 $j$열($=r_j$)의 내적이다. 따라서 대각 원소는 1, 나머지는 0이다.</p>
 $$R^\top R=\begin{bmatrix}r_1\cdot r_1&r_1\cdot r_2&r_1\cdot r_3\\r_2\cdot r_1&r_2\cdot r_2&r_2\cdot r_3\\r_3\cdot r_1&r_3\cdot r_2&r_3\cdot r_3\end{bmatrix}=I$$
-<p>$R$에 곱해서 $I$가 되는 행렬이 역행렬이므로 $R^{-1}=R^\top$이다. 회전 행렬이 아닌 일반 행렬에서는 성립하지 않는다.</p>
+<p>$R$에 곱해서 $I$가 되는 행렬이 역행렬이므로 $R^{-1}=R^\top$이다.</p>
 <p>2차원의 예: $\theta$ 회전의 역은 $-\theta$ 회전이다. $\cos(-\theta)=\cos\theta$, $\sin(-\theta)=-\sin\theta$를 대입하면 전치와 같다.</p>
 $$R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix},\qquad R(-\theta)=\begin{bmatrix}\cos\theta&\sin\theta\\-\sin\theta&\cos\theta\end{bmatrix}=R(\theta)^\top$$
+<h3>$A^\top=A^{-1}$이 성립하는 행렬</h3>
+<p>정사각행렬 $A$에서 $A^\top=A^{-1}$이 성립하는 필요충분조건은 모든 열의 길이가 1이고 서로 수직인 것이다. 이런 행렬을 직교행렬(orthogonal matrix)이라 한다. 다음 조건은 모두 같은 뜻이다.</p>
+<ul>
+<li>$A^\top A=I$</li>
+<li>열이 서로 수직인 단위벡터이다. 행도 마찬가지이다.</li>
+<li>모든 벡터의 길이를 보존한다. $\lVert Ax\rVert=\lVert x\rVert$</li>
+</ul>
+<div class="scroll"><table>
+<tr><th>행렬</th><th>예</th><th>$A^\top=A^{-1}$</th></tr>
+<tr><td>회전</td><td>$\begin{bmatrix}0&-1\\1&0\end{bmatrix}$</td><td>성립 ($\det=1$)</td></tr>
+<tr><td>반사</td><td>$\begin{bmatrix}1&0\\0&-1\end{bmatrix}$</td><td>성립 ($\det=-1$)</td></tr>
+<tr><td>확대</td><td>$\begin{bmatrix}2&0\\0&2\end{bmatrix}$</td><td>성립하지 않음. 열이 수직이지만 길이가 2</td></tr>
+<tr><td>전단(shear)</td><td>$\begin{bmatrix}1&1\\0&1\end{bmatrix}$</td><td>성립하지 않음. 열이 수직이 아님</td></tr>
+</table></div>
+<p>직교행렬은 회전($\det=1$)과 반사를 포함한 변환($\det=-1$)뿐이다. $K$는 직교행렬이 아니므로 $K^{-1}\ne K^\top$이다.</p>
 <h3>회전의 자유도가 3인 이유</h3>
 <p>$R$의 원소는 9개이다. $R^\top R=I$는 다음 6개의 식이다.</p>
 <ul>
