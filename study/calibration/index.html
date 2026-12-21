@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camera Calibration - Jihwan Hong</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+<link rel="stylesheet" href="../style.css?v=2">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+</head>
+<body>
+<header>
+<h1>Camera Calibration</h1>
+<p><a href="/">Home</a> | <a href="../">Study</a></p>
+</header>
+<main>
+<p>Camera calibration은 카메라 모델의 파라미터를 측정하는 과정이다. 이 문서는 추정 대상, 선형 해법(DLT), Zhang의 방법, 비선형 최적화, 촬영과 평가 방법을 다룬다. $K$와 왜곡 모델의 정의는 <a href="../camera-models/">Camera Models</a>에서 다룬다.</p>
+<h2>Contents</h2>
+<ol class="toc">
+<li><a href="#s1">추정 대상</a></li>
+<li><a href="#s2">방법의 종류</a></li>
+<li><a href="#s3">기본 원리</a></li>
+<li><a href="#s4">DLT</a></li>
+<li><a href="#s5">Zhang의 방법</a></li>
+<li><a href="#s6">비선형 최적화</a></li>
+<li><a href="#s7">타깃의 종류</a></li>
+<li><a href="#s8">촬영 방법</a></li>
+<li><a href="#s9">결과의 평가</a></li>
+<li><a href="#s10">OpenCV 사용법</a></li>
+<li><a href="#s11">여러 센서의 calibration</a></li>
+<li><a href="#s12">Self-calibration</a></li>
+<li><a href="#s13">NumPy 구현</a></li>
+<li><a href="#s14">자주 발생하는 오류</a></li>
+<li><a href="#s15">참고자료</a></li>
+</ol>
+
+<h2 id="s1">1. 추정 대상</h2>
+<div class="scroll"><table>
+<tr><th>파라미터</th><th>기호</th><th>내용</th></tr>
+<tr><td>내부 파라미터</td><td>$f_x,f_y,c_x,c_y$</td><td>방향을 픽셀로 바꾸는 배율과 원점</td></tr>
+<tr><td>왜곡 계수</td><td>$k_1,k_2,p_1,p_2,k_3$ 등</td><td>렌즈가 pinhole에서 벗어나는 정도</td></tr>
+<tr><td>외부 파라미터</td><td>$R,t$</td><td>카메라의 자세 또는 카메라 사이의 상대 자세</td></tr>
+</table></div>
+<p>내부 파라미터와 왜곡 계수는 카메라의 성질이므로 한 번 구하면 줌, 초점, 해상도 설정을 바꾸지 않는 한 계속 사용한다. 외부 파라미터는 이미지마다 다르다.</p>
+<h3>필요한 이유</h3>
+<p>$K$를 알아야 픽셀을 ray로 바꿀 수 있다. 길이 측정, 삼각측량, 자세 추정, 이미지 정합의 정확도는 $K$와 왜곡 계수의 정확도로 제한된다.</p>
+
+<h2 id="s2">2. 방법의 종류</h2>
+<div class="scroll"><table>
+<tr><th>방법</th><th>입력</th><th>정확도</th><th>사용하는 경우</th></tr>
+<tr><td>타깃 기반</td><td>체커보드 등을 찍은 이미지</td><td>높음</td><td>카메라를 직접 다룰 수 있는 경우</td></tr>
+<tr><td>Self-calibration</td><td>일반 장면의 여러 이미지</td><td>중간. 촬영 경로에 따라 다름</td><td>SfM. 타깃 촬영이 불가능한 경우</td></tr>
+<tr><td>학습 기반</td><td>이미지 한 장 이상</td><td>낮음</td><td>초기값. 인터넷 이미지</td></tr>
+<tr><td>EXIF</td><td>mm 초점거리와 센서 크기</td><td>낮음</td><td>초기값</td></tr>
+</table></div>
+
+<h2 id="s3">3. 기본 원리</h2>
+<p>3D 좌표 $X_i$를 아는 점과 이미지에서 측정한 픽셀 $u_i$의 대응이 주어지면 다음 식을 만족하는 파라미터를 구한다. $\pi$는 투영 함수이다.</p>
+$$u_i=\pi(K,\ \text{왜곡},\ R,\ t,\ X_i)$$
+<p>대응 하나는 식 2개($u$, $v$)를 준다. 식의 수가 미지수의 수 이상이어야 한다. 실제로는 측정 노이즈가 있으므로 훨씬 많은 대응을 사용하고 오차를 최소화한다.</p>
+<p>계산은 두 단계로 나뉜다.</p>
+<ol>
+<li>왜곡을 무시하고 선형 방정식으로 초기값을 구한다.</li>
+<li>왜곡을 포함한 재투영 오차를 비선형 최적화로 최소화한다.</li>
+</ol>
+<p>재투영 오차는 비선형이므로 초기값이 필요하다. 선형 방정식은 초기값 없이 풀 수 있지만 픽셀 오차를 최소화하지 않는다.</p>
+
+<h2 id="s4">4. DLT</h2>
+<p>DLT(Direct Linear Transform)는 투영 행렬 $P=K[R\mid t]$를 선형 방정식으로 구하는 방법이다. 투영식은 다음과 같다. $p_1^\top,p_2^\top,p_3^\top$은 $P$의 행이고 $\tilde X=(X,Y,Z,1)^\top$이다.</p>
+$$u=\frac{p_1^\top\tilde X}{p_3^\top\tilde X},\qquad v=\frac{p_2^\top\tilde X}{p_3^\top\tilde X}$$
+<p>분모를 곱하면 $P$의 원소에 대한 선형 방정식이 된다.</p>
+$$p_1^\top\tilde X-u\,p_3^\top\tilde X=0,\qquad p_2^\top\tilde X-v\,p_3^\top\tilde X=0$$
+<p>모든 대응의 식을 쌓으면 $Ap=0$이다. $p=0$을 제외하기 위해 $\lVert p\rVert=1$로 두고 $\lVert Ap\rVert$를 최소화한다. 해는 $A$의 가장 작은 특이값에 대응하는 오른쪽 특이벡터이다(SVD).</p>
+<ul>
+<li>$P$의 자유도는 11이므로 대응이 최소 6개 필요하다.</li>
+<li>모든 점이 한 평면에 있으면 해가 유일하지 않다. 평면 타깃 한 장에는 사용할 수 없다.</li>
+<li>$P$의 왼쪽 $3\times3$ 블록은 $KR$이다. RQ 분해로 상삼각행렬 $K$와 직교행렬 $R$로 나눈다.</li>
+<li>좌표의 크기가 크게 다르면 수치 오차가 커진다. 평균을 0, 평균 거리를 $\sqrt2$(3D는 $\sqrt3$)로 정규화한 뒤 계산한다.</li>
+</ul>
+
+<h2 id="s5">5. Zhang의 방법</h2>
+<p>평면 타깃을 여러 자세에서 찍은 이미지로 $K$를 구하는 방법이다. 정밀한 3D 구조물 대신 인쇄한 평면을 사용하므로 표준적인 방법이 되었다.</p>
+<h3>Homography</h3>
+<p>타깃 평면을 $Z=0$으로 두면 $R$의 세 번째 열이 사라진다. 평면 좌표 $(X,Y)$와 픽셀의 관계는 $3\times3$ 행렬 $H$이다.</p>
+$$\lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K\begin{bmatrix}r_1&r_2&t\end{bmatrix}\begin{bmatrix}X\\Y\\1\end{bmatrix},\qquad H=\begin{bmatrix}h_1&h_2&h_3\end{bmatrix}\sim K\begin{bmatrix}r_1&r_2&t\end{bmatrix}$$
+<p>$H$는 이미지마다 대응 4개 이상으로 DLT를 풀어 구한다. $\sim$은 상수배를 제외하고 같다는 뜻이다.</p>
+<h3>$K$에 대한 제약</h3>
+<p>$r_1,r_2$는 회전 행렬의 열이므로 길이가 같고 서로 수직이다. $r_1\sim K^{-1}h_1$, $r_2\sim K^{-1}h_2$를 대입하면 다음 두 식을 얻는다.</p>
+$$h_1^\top B\,h_2=0,\qquad h_1^\top B\,h_1=h_2^\top B\,h_2,\qquad B=K^{-\top}K^{-1}$$
+<p>$B$는 대칭행렬이고 원소 6개에 대해 선형이다. 상수배를 제외하면 미지수는 5개이며 $K$의 자유도와 같다. 이미지 한 장이 식 2개를 주므로 이미지가 최소 3장 필요하다. Skew를 0으로 두면 2장이다. $B$를 구한 뒤 Cholesky 분해로 $K$를 얻는다.</p>
+<h3>외부 파라미터</h3>
+$$r_1=\lambda K^{-1}h_1,\quad r_2=\lambda K^{-1}h_2,\quad r_3=r_1\times r_2,\quad t=\lambda K^{-1}h_3,\qquad\lambda=\frac{1}{\lVert K^{-1}h_1\rVert}$$
+<p>노이즈 때문에 $R$이 정확한 회전 행렬이 아니므로 SVD로 직교화한다.</p>
+<h3>평행한 평면</h3>
+<p>자세가 다르더라도 타깃 평면이 서로 평행하면 새로운 제약이 생기지 않는다. 타깃을 이미지 평면과 평행하게 두고 이동하거나 광축 방향으로 회전한 이미지는 $K$를 결정하지 못한다. 타깃을 기울여야 한다.</p>
+
+<h2 id="s6">6. 비선형 최적화</h2>
+<p>선형 해를 초기값으로 하여 왜곡 계수를 포함한 모든 파라미터를 함께 최적화한다. $i$는 이미지, $j$는 타깃의 점이다.</p>
+$$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i,X_j)\right\rVert^2$$
+<p>Levenberg-Marquardt를 사용한다. 이미지 $n$장의 미지수는 내부 파라미터와 왜곡 계수에 $6n$을 더한 수이다. 회전은 $SO(3)$에서 갱신한다(<a href="../se3/">SE(3)</a> 9절). 측정 노이즈가 독립인 정규분포이면 이 해는 최대우도 추정이다.</p>
+
+<h2 id="s7">7. 타깃의 종류</h2>
+<div class="scroll"><table>
+<tr><th>타깃</th><th>장점</th><th>단점</th></tr>
+<tr><td>체커보드</td><td>모서리를 서브픽셀로 검출. 제작이 쉬움</td><td>전체가 보여야 함. 이미지 가장자리의 데이터를 얻기 어려움</td></tr>
+<tr><td>ChArUco</td><td>칸마다 ID가 있어 일부만 보여도 검출. 모서리 정밀도 유지</td><td>해상도가 낮으면 마커 인식 실패</td></tr>
+<tr><td>AprilGrid</td><td>일부만 보여도 검출. Kalibr에서 사용</td><td>검출기에 따라 모서리 정밀도가 다름</td></tr>
+<tr><td>원형 격자</td><td>흐림에 강함</td><td>기울이면 원의 중심과 투영된 타원의 중심이 달라 편향이 생김</td></tr>
+</table></div>
+<p>체커보드의 가로와 세로 칸 수는 홀수와 짝수로 다르게 한다. 둘 다 홀수이거나 짝수이면 180° 회전을 구분할 수 없다. 타깃은 평평해야 하므로 종이를 유리나 알루미늄 판에 부착한다. 칸의 크기는 인쇄 후 실제로 측정한다. 칸 크기의 오차는 $t$에만 영향을 주고 $K$에는 영향을 주지 않는다.</p>
+
+<h2 id="s8">8. 촬영 방법</h2>
+<ul>
+<li>타깃을 여러 방향으로 30~45° 기울인다.</li>
+<li>검출한 점이 이미지의 가장자리와 모서리를 포함하도록 한다.</li>
+<li>거리를 바꾼다. 타깃이 이미지의 절반 이상을 차지하는 이미지를 포함한다.</li>
+<li>10~30장을 사용한다. 비슷한 자세를 여러 장 추가하는 것은 효과가 작다.</li>
+<li>초점과 줌을 고정한다. 자동 초점과 손떨림 보정은 이미지마다 $K$를 바꾼다.</li>
+<li>노출 시간을 짧게 하여 움직임에 의한 흐림을 막는다. Rolling shutter 카메라는 정지한 상태에서 찍는다.</li>
+<li>실제로 사용할 해상도와 설정으로 찍는다.</li>
+</ul>
+
+<h2 id="s9">9. 결과의 평가</h2>
+<h3>재투영 오차</h3>
+<p>RMS 재투영 오차는 모델이 사용한 데이터를 얼마나 잘 설명하는지를 나타낸다. 일반적인 카메라에서 0.1~0.5px 정도이며, 1px보다 크면 검출 오류, 타깃의 휘어짐, 모델의 부적합을 확인한다.</p>
+<p>오차가 작다고 파라미터가 정확한 것은 아니다. 다음은 모서리 노이즈 0.2px인 합성 이미지 15장으로 세 조건을 20회씩 비교한 결과이다. 정답은 $f_x=800$이다.</p>
+<div class="scroll"><table>
+<tr><th>촬영 조건</th><th>RMS (px)</th><th>추정한 $f_x$ (평균 ± 표준편차)</th><th>이미지 모서리 부근의 투영 오차 (px)</th></tr>
+<tr><td>정면 보드만</td><td>0.273</td><td>900.9 ± 242.2</td><td>154.3</td></tr>
+<tr><td>기울임, 이미지 중앙만</td><td>0.273</td><td>800.0 ± 1.4</td><td>24.3</td></tr>
+<tr><td>기울임, 전체 영역</td><td>0.273</td><td>800.0 ± 1.4</td><td>2.0</td></tr>
+</table></div>
+<figure>
+<img src="img/coverage.png" width="720" loading="lazy" alt="모서리 분포와 거리별 투영 오차">
+<figcaption>왼쪽: 이미지 15장에서 검출한 모서리. 오른쪽: 정답 모델과 추정 모델의 투영 위치 차이. 중앙에서만 촬영하면 데이터가 없는 영역에서 오차가 증가한다.</figcaption>
+</figure>
+<p>RMS는 세 조건에서 같다. 정면 보드에서는 초점거리와 거리를 함께 늘려도 이미지가 거의 같으므로 초점거리가 결정되지 않는다.</p>
+<h3>확인할 항목</h3>
+<ul>
+<li>파라미터의 표준편차: <code>cv2.calibrateCameraExtended</code>가 출력한다. $f_x$의 표준편차가 $f_x$의 0.1~0.2%보다 크면 자세를 추가한다.</li>
+<li>별도의 이미지: calibration에 쓰지 않은 이미지에서 재투영 오차를 계산한다. 이때 $K$와 왜곡 계수는 고정하고 타깃의 자세만 추정한다.</li>
+<li>잔차의 분포: 잔차를 이미지 위에 표시한다. 방향이 일정한 패턴이 있으면 왜곡 모델이 맞지 않는 것이다.</li>
+<li>이미지별 오차: 다른 이미지보다 오차가 큰 이미지는 검출 결과를 확인한다.</li>
+<li>직선: undistort한 이미지에서 실제 직선이 직선인지 확인한다.</li>
+<li>반복성: 이미지를 나누어 두 번 calibration하고 결과를 비교한다.</li>
+</ul>
+<h3>모델의 선택</h3>
+<p>파라미터가 많은 모델은 RMS가 항상 작거나 같다. 계수를 추가해도 별도 이미지의 오차가 줄지 않으면 단순한 모델을 사용한다. 일반 렌즈는 $k_1,k_2$로 충분한 경우가 많다. 시야각이 약 120° 이상이면 fisheye 모델을 사용한다.</p>
+
+<h2 id="s10">10. OpenCV 사용법</h2>
+<p>체커보드와 fisheye의 코드는 <a href="../camera-models/#s12">Camera Models 12절</a>에 있다. 다음은 ChArUco 타깃을 사용하는 코드이다.</p>
+<pre><code>import cv2
+import numpy as np
+import glob
+
+d = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_5X5_100)
+board = cv2.aruco.CharucoBoard((11, 8), 0.024, 0.018, d)   # 칸 24 mm, 마커 18 mm
+# cv2.imwrite("board.png", board.generateImage((3300, 2400), marginSize=100))
+
+detector = cv2.aruco.CharucoDetector(board)
+obj, img = [], []
+for path in sorted(glob.glob("calib/*.jpg")):
+    gray = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    corners, ids, _, _ = detector.detectBoard(gray)
+    if ids is None or len(ids) &lt; 8:
+        continue
+    o, i = board.matchImagePoints(corners, ids)
+    obj.append(o); img.append(i)
+
+rms, K, dist, rvecs, tvecs, std, _, per_view = cv2.calibrateCameraExtended(
+    obj, img, gray.shape[::-1], None, None)
+print("RMS", rms)
+print("fx fy cx cy", K[0, 0], K[1, 1], K[0, 2], K[1, 2])
+print("표준편차", std.ravel()[:4])
+print("오차가 큰 이미지", np.argsort(-per_view.ravel())[:3])</code></pre>
+<p>자주 사용하는 플래그는 다음과 같다.</p>
+<ul>
+<li><code>CALIB_FIX_K3</code>, <code>CALIB_ZERO_TANGENT_DIST</code>: 일부 왜곡 계수를 0으로 고정한다.</li>
+<li><code>CALIB_FIX_ASPECT_RATIO</code>: $f_x/f_y$를 고정한다.</li>
+<li><code>CALIB_USE_INTRINSIC_GUESS</code>: 입력한 $K$를 초기값으로 사용한다.</li>
+<li><code>CALIB_RATIONAL_MODEL</code>: 광각 렌즈를 위해 $k_4,k_5,k_6$을 추가한다.</li>
+</ul>
+
+<h2 id="s11">11. 여러 센서의 calibration</h2>
+<h3>Stereo</h3>
+<p>두 카메라가 같은 타깃을 동시에 찍은 이미지에서 상대 자세를 구한다. 타깃에서 카메라 1, 2로 가는 변환이 $T_1,T_2$이면 $T_{21}=T_2T_1^{-1}$이며 모든 이미지에서 같아야 한다. <code>cv2.stereoCalibrate</code>는 이 조건으로 전체 재투영 오차를 최소화한다. 내부 파라미터를 각각 먼저 구하고 <code>CALIB_FIX_INTRINSIC</code>으로 고정한다.</p>
+<h3>Hand-eye</h3>
+<p>로봇 손에 부착한 카메라의 위치 $X$(손과 카메라 사이의 변환)를 구한다. 로봇을 두 자세로 움직였을 때 손의 상대 움직임을 $A$, 카메라의 상대 움직임을 $B$라 하면 다음이 성립한다.</p>
+$$AX=XB$$
+<p>회전축이 서로 평행하지 않은 움직임이 두 번 이상 필요하다. <code>cv2.calibrateHandEye</code>를 사용한다.</p>
+<h3>Camera-IMU, Camera-LiDAR</h3>
+<p>Camera-IMU는 상대 자세와 시간 차이를 함께 추정한다. Kalibr를 사용하며, 모든 축으로 회전과 가속이 있는 움직임이 필요하다. Camera-LiDAR는 타깃 평면이나 모서리를 양쪽 센서에서 검출하여 정합한다.</p>
+
+<h2 id="s12">12. Self-calibration</h2>
+<p>타깃 없이 일반 장면의 이미지에서 내부 파라미터를 추정하는 방법이다. SfM에서 bundle adjustment를 할 때 카메라 자세, 3D 점과 함께 $K$와 왜곡 계수를 최적화한다(<a href="../sfm/">SfM and COLMAP</a>).</p>
+<p>모든 이미지가 같은 $K$를 공유한다는 조건이 제약이 된다. 촬영 경로에 따라 파라미터가 결정되지 않는 경우가 있다.</p>
+<div class="scroll"><table>
+<tr><th>촬영 경로</th><th>문제</th></tr>
+<tr><td>회전 없는 이동</td><td>초점거리를 결정할 수 없음</td></tr>
+<tr><td>전진만 하는 움직임</td><td>초점거리와 깊이를 구분하기 어려움</td></tr>
+<tr><td>평면 장면을 정면에서 촬영</td><td>초점거리와 거리를 구분할 수 없음</td></tr>
+<tr><td>나란한 방향의 항공 촬영</td><td>왜곡 계수의 오차가 지형의 휘어짐으로 나타남</td></tr>
+</table></div>
+<p>물체 주위를 돌면서 카메라 방향을 바꾸고, 일부 이미지는 카메라를 90° 돌려 찍으면 안정적이다. 정확한 측정이 필요하면 타깃으로 구한 값을 고정하거나 초기값으로 사용한다.</p>
+
+<h2 id="s13">13. NumPy 구현</h2>
+<p>Zhang의 방법과 비선형 최적화의 구현이다. 합성 데이터로 정답과 비교한다. 파일: <a href="calibration_demo.py">calibration_demo.py</a>.</p>
+<pre><code>import numpy as np
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation
+
+def homography(X, u):
+    """평면 점 X(N,2)와 픽셀 u(N,2) 사이의 homography (정규화 DLT)"""
+    def norm(p):
+        m, s = p.mean(0), np.sqrt(2) / np.linalg.norm(p - p.mean(0), axis=1).mean()
+        return np.array([[s, 0, -s * m[0]], [0, s, -s * m[1]], [0, 0, 1]])
+    Tx, Tu = norm(X), norm(u)
+    a, b = np.c_[X, np.ones(len(X))] @ Tx.T, np.c_[u, np.ones(len(u))] @ Tu.T
+    O = np.zeros_like(a)
+    A = np.r_[np.c_[a, O, -b[:, :1] * a], np.c_[O, a, -b[:, 1:2] * a]]
+    H = np.linalg.svd(A)[2][-1].reshape(3, 3)
+    return np.linalg.inv(Tu) @ H @ Tx
+
+def intrinsics(Hs):
+    """homography 여러 개에서 K를 닫힌 형태로 계산 (Zhang)"""
+    def v(H, i, j):
+        a, b = H[:, i], H[:, j]
+        return [a[0]*b[0], a[0]*b[1] + a[1]*b[0], a[1]*b[1],
+                a[2]*b[0] + a[0]*b[2], a[2]*b[1] + a[1]*b[2], a[2]*b[2]]
+    S = np.diag([1e-3, 1e-3, 1])                    # 수치 안정을 위한 픽셀 스케일
+    V = []
+    for H in Hs:
+        H = S @ H
+        H = H / np.linalg.norm(H)
+        V += [v(H, 0, 1), np.subtract(v(H, 0, 0), v(H, 1, 1))]
+    b = np.linalg.svd(np.array(V))[2][-1]
+    Bm = np.array([[b[0], b[1], b[3]], [b[1], b[2], b[4]], [b[3], b[4], b[5]]])
+    L = np.linalg.cholesky(Bm * np.sign(Bm[0, 0]))  # B = K^-T K^-1
+    K = np.linalg.inv(S) @ np.linalg.inv(L).T
+    return K / K[2, 2]
+
+def pose(K, H):
+    M = np.linalg.inv(K) @ H
+    M = M / np.linalg.norm(M[:, 0]) * np.sign(M[2, 2])
+    R = np.c_[M[:, 0], M[:, 1], np.cross(M[:, 0], M[:, 1])]
+    U, _, Vt = np.linalg.svd(R)
+    return Rotation.from_matrix(U @ Vt).as_rotvec(), M[:, 2]
+
+def project(p, X, rv, t):                           # p = fx, fy, cx, cy, k1, k2
+    Xc = Rotation.from_rotvec(rv).apply(np.c_[X, np.zeros(len(X))]) + t
+    x = Xc[:, :2] / Xc[:, 2:]
+    r2 = (x ** 2).sum(1, keepdims=True)
+    return x * (1 + p[4] * r2 + p[5] * r2 ** 2) * p[:2] + p[2:4]
+
+def calibrate(X, us):
+    Hs = [homography(X, u) for u in us]
+    K = intrinsics(Hs)
+    poses = [np.r_[pose(K, H)] for H in Hs]
+    x0 = np.r_[K[0, 0], K[1, 1], K[0, 2], K[1, 2], 0, 0, np.ravel(poses)]
+    f = lambda x: np.concatenate([(project(x[:6], X, q[:3], q[3:]) - u).ravel()
+                                  for q, u in zip(x[6:].reshape(-1, 6), us)])
+    sol = least_squares(f, x0, x_scale="jac", method="lm")
+    J, dof = sol.jac, len(sol.fun) - len(x0)
+    std = np.sqrt(np.diag(np.linalg.inv(J.T @ J)) * (sol.fun ** 2).sum() / dof)
+    rms = np.sqrt((sol.fun.reshape(-1, 2) ** 2).sum(1).mean())
+    return K, sol.x[:6], std[:6], rms
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    board = np.stack(np.meshgrid(np.arange(9), np.arange(6)), -1).reshape(-1, 2) * 0.03
+    gt = np.array([800, 790, 640, 360, -0.25, 0.08])
+    us = []
+    for _ in range(15):                             # 기울인 보드 15장, 모서리 노이즈 0.2 px
+        rv = rng.uniform(-0.6, 0.6, 3)
+        t = np.array([rng.uniform(-.2, .2), rng.uniform(-.1, .1), rng.uniform(.4, .7)])
+        t = t - Rotation.from_rotvec(rv).apply([0.12, 0.075, 0])
+        us.append(project(gt, board, rv, t) + rng.normal(0, 0.2, (54, 2)))
+    K0, p, std, rms = calibrate(board, us)
+    print("초기값   fx fy cx cy:", K0[[0, 1, 0, 1], [0, 1, 2, 2]].round(1))
+    for n, g, e, s in zip(["fx", "fy", "cx", "cy", "k1", "k2"], gt, p, std):
+        print(f"{n}: 정답 {g:8.3f}  추정 {e:8.3f}  표준편차 {s:.3f}")
+    print(f"재투영 오차 RMS: {rms:.3f} px")</code></pre>
+<p>출력:</p>
+<pre><code>초기값   fx fy cx cy: [779.4 783.9 642.3 377.4]
+fx: 정답  800.000  추정  799.762  표준편차 1.087
+fy: 정답  790.000  추정  789.910  표준편차 1.094
+cx: 정답  640.000  추정  642.574  표준편차 1.370
+cy: 정답  360.000  추정  359.079  표준편차 1.317
+k1: 정답   -0.250  추정   -0.247  표준편차 0.002
+k2: 정답    0.080  추정    0.069  표준편차 0.005
+재투영 오차 RMS: 0.276 px</code></pre>
+<p>왜곡을 무시한 초기값은 약 20px 틀리고, 비선형 최적화 후 1px 이내로 줄어든다(초점거리 기준). 노이즈가 축마다 0.2px이므로 RMS의 기댓값은 약 $0.2\sqrt2=0.28$px이다.</p>
+
+<h2 id="s14">14. 자주 발생하는 오류</h2>
+<ul>
+<li>칸 수와 안쪽 모서리 수 혼동: <code>findChessboardCorners</code>는 안쪽 모서리 수를 입력한다. 10×7칸이면 9×6이다.</li>
+<li>이미지 크기의 순서: OpenCV는 (폭, 높이), NumPy의 <code>shape</code>는 (높이, 폭)이다.</li>
+<li>해상도 변경: 다른 해상도에서 사용하려면 $K$를 비율에 맞게 바꾼다. 센서의 일부만 사용하는 모드이면 다시 calibration한다.</li>
+<li>주점의 오차: $c_x,c_y$는 결정하기 어려운 값이며 회전과 상쇄된다. 이미지 중앙에서 크게 벗어나면 촬영 자세를 추가한다.</li>
+<li>왜곡 계수의 외삽: 데이터가 없는 이미지 가장자리에서 다항식이 급격히 변할 수 있다.</li>
+<li>온도와 충격: 렌즈의 위치가 변하면 파라미터도 변한다. 정밀 측정에서는 주기적으로 다시 측정한다.</li>
+</ul>
+
+<h2 id="s15">15. 참고자료</h2>
+<ul>
+<li>Z. Zhang, A Flexible New Technique for Camera Calibration, <i>TPAMI</i>, 2000</li>
+<li>R. Hartley, A. Zisserman, <i>Multiple View Geometry in Computer Vision</i>, 2nd ed., 2004. 7장(DLT), 8장(평면 calibration), 19장(self-calibration)</li>
+<li>R. Tsai, R. Lenz, A new technique for fully autonomous and efficient 3D robotics hand/eye calibration, 1989</li>
+<li><a href="https://arxiv.org/abs/2306.09014">Geometric Wide-Angle Camera Calibration: A Review and Comparative Study</a>. 광각 카메라의 모델, 타깃, 도구 비교</li>
+<li><a href="https://docs.opencv.org/5.0/tutorials/objdetect/aruco_calibration/aruco_calibration.html">OpenCV: Calibration with ArUco and ChArUco</a></li>
+<li><a href="https://github.com/ethz-asl/kalibr">Kalibr</a>. 다중 카메라, Camera-IMU</li>
+</ul>
+<p class="credit">그림은 직접 제작한 것이다.</p>
+</main>
+</body>
+</html>

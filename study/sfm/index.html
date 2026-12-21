@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SfM and COLMAP - Jihwan Hong</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+<link rel="stylesheet" href="../style.css?v=2">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+</head>
+<body>
+<header>
+<h1>SfM and COLMAP</h1>
+<p><a href="/">Home</a> | <a href="../">Study</a></p>
+</header>
+<main>
+<p>SfM(Structure from Motion)은 여러 이미지에서 카메라 파라미터와 3D 점을 함께 추정하는 방법이다. COLMAP은 SfM과 MVS를 구현한 오픈소스 프로그램이다. 이 문서는 SfM의 각 단계와 COLMAP 사용법을 다룬다. 투영과 epipolar geometry는 <a href="../camera-models/">Camera Models</a>, 내부 파라미터의 측정은 <a href="../calibration/">Camera Calibration</a>에서 다룬다.</p>
+<h2>Contents</h2>
+<ol class="toc">
+<li><a href="#s1">정의</a></li>
+<li><a href="#s2">처리 순서</a></li>
+<li><a href="#s3">특징점 검출과 매칭</a></li>
+<li><a href="#s4">기하 검증</a></li>
+<li><a href="#s5">초기화</a></li>
+<li><a href="#s6">이미지 등록</a></li>
+<li><a href="#s7">삼각측량</a></li>
+<li><a href="#s8">Bundle adjustment</a></li>
+<li><a href="#s9">Incremental SfM과 Global SfM</a></li>
+<li><a href="#s10">MVS</a></li>
+<li><a href="#s11">COLMAP 사용법</a></li>
+<li><a href="#s12">출력 형식</a></li>
+<li><a href="#s13">활용</a></li>
+<li><a href="#s14">촬영 방법</a></li>
+<li><a href="#s15">실패의 원인과 대응</a></li>
+<li><a href="#s16">학습 기반 방법과의 관계</a></li>
+<li><a href="#s17">NumPy 구현</a></li>
+<li><a href="#s18">참고자료</a></li>
+</ol>
+
+<h2 id="s1">1. 정의</h2>
+<ul>
+<li>입력: 같은 장면을 다른 위치에서 찍은 이미지. 순서는 없어도 된다.</li>
+<li>출력: 이미지별 카메라 자세, 내부 파라미터와 왜곡 계수, 희소한 3D 점(sparse point cloud)</li>
+</ul>
+<p>카메라 자세를 알면 삼각측량으로 3D 점을 구할 수 있고, 3D 점을 알면 카메라 자세를 구할 수 있다. SfM은 둘 다 모르는 상태에서 시작하여 대응점만으로 동시에 구한다.</p>
+<div class="scroll"><table>
+<tr><th></th><th>입력</th><th>출력</th></tr>
+<tr><td>SfM</td><td>순서 없는 이미지. 오프라인</td><td>카메라 파라미터, 희소한 점</td></tr>
+<tr><td>MVS</td><td>이미지와 카메라 파라미터</td><td>depth map, 밀집한 점, mesh</td></tr>
+<tr><td>Visual SLAM</td><td>순서 있는 비디오. 실시간</td><td>카메라 궤적, 지도</td></tr>
+</table></div>
+
+<h2 id="s2">2. 처리 순서</h2>
+<figure class="scroll">
+<svg viewBox="0 0 700 232" width="700" style="min-width:560px" role="img" aria-label="Incremental SfM의 처리 순서" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
+<rect x="8" y="14" width="140" height="52" fill="#fff" stroke="#333"/><text x="78.0" y="37.0" fill="#000" text-anchor="middle">특징점 검출</text><text x="78.0" y="56.0" fill="#555" text-anchor="middle" font-size="13">이미지마다</text>
+<line x1="148.0" y1="40.0" x2="175.0" y2="40.0" stroke="#333" stroke-width="1.4" /><path d="M181.0 40.0L172.6 36.7L172.6 43.3Z" fill="#333"/>
+<rect x="181" y="14" width="140" height="52" fill="#fff" stroke="#333"/><text x="251.0" y="37.0" fill="#000" text-anchor="middle">매칭</text><text x="251.0" y="56.0" fill="#555" text-anchor="middle" font-size="13">이미지 쌍</text>
+<line x1="321.0" y1="40.0" x2="348.0" y2="40.0" stroke="#333" stroke-width="1.4" /><path d="M354.0 40.0L345.6 36.7L345.6 43.3Z" fill="#333"/>
+<rect x="354" y="14" width="140" height="52" fill="#fff" stroke="#333"/><text x="424.0" y="37.0" fill="#000" text-anchor="middle">기하 검증</text><text x="424.0" y="56.0" fill="#555" text-anchor="middle" font-size="13">RANSAC</text>
+<line x1="494.0" y1="40.0" x2="521.0" y2="40.0" stroke="#333" stroke-width="1.4" /><path d="M527.0 40.0L518.6 36.7L518.6 43.3Z" fill="#333"/>
+<rect x="527" y="14" width="140" height="52" fill="#fff" stroke="#333"/><text x="597.0" y="37.0" fill="#000" text-anchor="middle">초기화</text><text x="597.0" y="56.0" fill="#555" text-anchor="middle" font-size="13">이미지 2장</text>
+<line x1="597.0" y1="66.0" x2="597.0" y2="92.0" stroke="#333" stroke-width="1.3" />
+<line x1="597.0" y1="92.0" x2="78.0" y2="92.0" stroke="#333" stroke-width="1.3" />
+<line x1="78.0" y1="92.0" x2="78.0" y2="118.0" stroke="#333" stroke-width="1.4" /><path d="M78.0 124.0L81.3 115.6L74.7 115.6Z" fill="#333"/>
+<rect x="8" y="124" width="140" height="52" fill="#eef6fe" stroke="#0073e6"/><text x="78.0" y="147.0" fill="#000" text-anchor="middle">이미지 등록</text><text x="78.0" y="166.0" fill="#555" text-anchor="middle" font-size="13">PnP</text>
+<line x1="148.0" y1="150.0" x2="175.0" y2="150.0" stroke="#333" stroke-width="1.4" /><path d="M181.0 150.0L172.6 146.7L172.6 153.3Z" fill="#333"/>
+<rect x="181" y="124" width="140" height="52" fill="#eef6fe" stroke="#0073e6"/><text x="251.0" y="147.0" fill="#000" text-anchor="middle">삼각측량</text><text x="251.0" y="166.0" fill="#555" text-anchor="middle" font-size="13">새 점 추가</text>
+<line x1="321.0" y1="150.0" x2="348.0" y2="150.0" stroke="#333" stroke-width="1.4" /><path d="M354.0 150.0L345.6 146.7L345.6 153.3Z" fill="#333"/>
+<rect x="354" y="124" width="140" height="52" fill="#eef6fe" stroke="#0073e6"/><text x="424.0" y="147.0" fill="#000" text-anchor="middle">Bundle adjustment</text><text x="424.0" y="166.0" fill="#555" text-anchor="middle" font-size="13">자세와 점 최적화</text>
+<line x1="494.0" y1="150.0" x2="521.0" y2="150.0" stroke="#333" stroke-width="1.4" /><path d="M527.0 150.0L518.6 146.7L518.6 153.3Z" fill="#333"/>
+<rect x="527" y="124" width="140" height="52" fill="#eef6fe" stroke="#0073e6"/><text x="597.0" y="147.0" fill="#000" text-anchor="middle">이상점 제거</text><text x="597.0" y="166.0" fill="#555" text-anchor="middle" font-size="13">재투영 오차</text>
+<line x1="597.0" y1="176.0" x2="597.0" y2="204.0" stroke="#0073e6" stroke-width="1.3" />
+<line x1="597.0" y1="204.0" x2="78.0" y2="204.0" stroke="#0073e6" stroke-width="1.3" />
+<line x1="78.0" y1="204.0" x2="78.0" y2="184.0" stroke="#0073e6" stroke-width="1.4" /><path d="M78.0 178.0L74.7 186.4L81.3 186.4Z" fill="#0073e6"/>
+<text x="338.0" y="222.0" fill="#0073e6" text-anchor="middle" font-size="13">남은 이미지에 대해 반복</text>
+</svg>
+<figcaption>Incremental SfM의 처리 순서.</figcaption>
+</figure>
+<p>위 줄은 이미지 사이의 대응 관계를 찾는 단계이고, 아래 줄은 카메라를 하나씩 추가하며 복원하는 단계이다.</p>
+
+<h2 id="s3">3. 특징점 검출과 매칭</h2>
+<h3>특징점</h3>
+<p>이미지마다 반복해서 찾을 수 있는 위치(keypoint)와 그 주변을 나타내는 벡터(descriptor)를 추출한다. SIFT는 크기와 회전 변화에 강하며 COLMAP의 기본값이다. 신경망 기반으로 SuperPoint, ALIKED 등이 있다.</p>
+<h3>매칭</h3>
+<p>이미지 A의 descriptor마다 이미지 B에서 가장 가까운 descriptor를 찾는다. 잘못된 대응을 줄이기 위해 다음 조건을 적용한다.</p>
+<ul>
+<li>Ratio test: 가장 가까운 거리와 두 번째로 가까운 거리의 비가 기준(예: 0.8)보다 작은 것만 사용한다. 반복 무늬에서 생기는 애매한 대응을 제거한다.</li>
+<li>Mutual check: A에서 B, B에서 A의 최근접 이웃이 일치하는 것만 사용한다.</li>
+</ul>
+<h3>이미지 쌍의 선택</h3>
+<p>모든 쌍을 비교하면 $N(N-1)/2$번이다. 1000장이면 약 50만 쌍이다. 비디오는 인접 프레임만, 큰 이미지 집합은 이미지 검색(vocabulary tree)으로 찾은 유사한 이미지만 비교한다.</p>
+
+<h2 id="s4">4. 기하 검증</h2>
+<p>Descriptor만으로 찾은 대응에는 오류가 많다. 두 이미지의 올바른 대응점은 하나의 기하 관계를 만족해야 한다.</p>
+<div class="scroll"><table>
+<tr><th>모델</th><th>조건</th><th>최소 대응</th><th>사용하는 경우</th></tr>
+<tr><td>Essential matrix $E$</td><td>$d_2^\top E\,d_1=0$</td><td>5</td><td>$K$를 아는 경우</td></tr>
+<tr><td>Fundamental matrix $F$</td><td>$\tilde u_2^\top F\,\tilde u_1=0$</td><td>7 (선형 해법은 8)</td><td>$K$를 모르는 경우</td></tr>
+<tr><td>Homography $H$</td><td>$\tilde u_2\sim H\tilde u_1$</td><td>4</td><td>평면 장면 또는 회전만 있는 움직임</td></tr>
+</table></div>
+<h3>RANSAC</h3>
+<p>오류가 섞인 데이터에서 모델을 추정하는 방법이다.</p>
+<ol>
+<li>최소 개수 $s$의 대응을 무작위로 고른다.</li>
+<li>모델을 계산한다.</li>
+<li>오차가 임계값보다 작은 대응(inlier)의 수를 센다.</li>
+<li>반복하여 inlier가 가장 많은 모델을 고르고, inlier 전체로 다시 계산한다.</li>
+</ol>
+<p>올바른 대응의 비율이 $w$이면, 확률 $p$로 오류 없는 표본을 한 번 이상 얻기 위한 반복 횟수는 다음과 같다.</p>
+$$N=\frac{\log(1-p)}{\log(1-w^s)}$$
+<div class="scroll"><table>
+<tr><th>$w$ ($p=0.99$)</th><th>$s=4$</th><th>$s=5$</th><th>$s=8$</th></tr>
+<tr><td>0.7</td><td>17</td><td>26</td><td>78</td></tr>
+<tr><td>0.5</td><td>72</td><td>146</td><td>1177</td></tr>
+<tr><td>0.3</td><td>567</td><td>1893</td><td>70188</td></tr>
+</table></div>
+<p>$s$가 작을수록 유리하다. $K$를 알 때 5점 알고리즘으로 $E$를 구하는 이유이다.</p>
+<h3>Scene graph</h3>
+<p>검증을 통과한 이미지 쌍을 연결한 그래프이다. 여러 이미지에 걸쳐 이어진 대응을 track이라 하며, track 하나가 3D 점 하나가 된다. $H$로 설명되는 대응이 많은 쌍은 회전만 있거나 평면 장면이므로 초기화에 사용하지 않는다.</p>
+
+<h2 id="s5">5. 초기화</h2>
+<p>이미지 두 장을 골라 상대 자세와 첫 3D 점을 구한다. $E=[t]_\times R$을 SVD로 분해하면 $(R,t)$의 후보가 4개 나온다. 삼각측량한 점이 두 카메라의 앞($Z>0$)에 있는 후보를 고른다(cheirality 조건).</p>
+<p>$E$는 상수배를 구분하지 못하므로 $t$의 크기를 알 수 없다. $\lVert t\rVert=1$로 두며, 이 값이 전체 복원의 스케일을 정한다.</p>
+<p>대응이 많고 baseline이 충분히 큰 쌍을 고른다. 초기 쌍이 잘못되면 이후 단계가 모두 실패한다.</p>
+
+<h2 id="s6">6. 이미지 등록</h2>
+<p>이미 복원한 3D 점과 새 이미지의 특징점을 대응시켜 새 카메라의 자세를 구한다(PnP). 3D 점과 픽셀의 대응 3개로 자세의 후보를 계산하고(P3P) RANSAC으로 오류를 제거한 뒤, inlier의 재투영 오차를 최소화한다. $K$를 모르면 초점거리도 함께 추정한다.</p>
+<p>다음에 추가할 이미지의 순서가 결과에 영향을 준다. COLMAP은 보이는 3D 점의 수가 많고, 점이 이미지 전체에 고르게 분포한 이미지를 먼저 고른다. 점이 한 곳에 몰려 있으면 자세의 오차가 커지기 때문이다.</p>
+
+<h2 id="s7">7. 삼각측량</h2>
+<p>같은 점을 본 카메라 두 대 이상의 자세와 픽셀에서 3D 점을 구한다. 투영식 $u=p_1^\top\tilde X/p_3^\top\tilde X$의 분모를 곱하면 $\tilde X$에 대한 선형 방정식이 된다.</p>
+$$\begin{bmatrix}u\,p_3^\top-p_1^\top\\v\,p_3^\top-p_2^\top\end{bmatrix}\tilde X=0$$
+<p>카메라마다 식 2개를 쌓아 SVD로 푼다. 선형 해는 초기값으로 사용하고 재투영 오차로 정밀화한다.</p>
+<h3>삼각측량 각</h3>
+<p>두 ray 사이의 각도가 작으면 픽셀 오차에 의한 깊이 오차가 커진다. 정렬된 두 카메라에서 깊이의 표준편차는 다음과 같다. $B$는 baseline, $\sigma_d$는 disparity의 오차이다.</p>
+$$\sigma_Z\approx\frac{Z^2}{fB}\,\sigma_d$$
+<figure>
+<img src="img/baseline.png" width="700" loading="lazy" alt="baseline에 따른 삼각측량 결과의 분포">
+<figcaption>같은 점을 픽셀 노이즈 3px($f=800$)로 1500회 삼각측량한 결과. 깊이의 표준편차는 0.33과 0.043이다.</figcaption>
+</figure>
+<p>깊이 오차는 거리의 제곱에 비례한다. 반대로 baseline이 너무 크면 겹치는 영역이 줄고 매칭이 실패한다.</p>
+
+<h2 id="s8">8. Bundle adjustment</h2>
+<p>모든 카메라 파라미터와 3D 점을 함께 조정하여 재투영 오차를 최소화한다. $\rho$는 이상점의 영향을 줄이는 robust 함수(Huber, Cauchy 등)이다.</p>
+$$\min_{\{K_i,R_i,t_i\},\{X_j\}}\ \sum_{(i,j)}\rho\!\left(\left\lVert\pi(K_i,R_i,t_i,X_j)-u_{ij}\right\rVert^2\right)$$
+<p>이미지를 하나씩 추가하면 오차가 누적된다. Bundle adjustment는 이 오차를 전체에 분배하여 줄인다. 이미지를 추가할 때마다 주변 카메라만 최적화하고(local BA), 복원의 크기가 일정 비율 늘어날 때마다 전체를 최적화한다(global BA).</p>
+<h3>희소 구조</h3>
+<p>관측 하나는 카메라 하나와 점 하나에만 관계가 있으므로 Jacobian $J$의 대부분은 0이다. $J^\top J$에서 카메라 블록 $B$와 점 블록 $C$는 블록 대각행렬이다.</p>
+$$\begin{bmatrix}B&E\\E^\top&C\end{bmatrix}\begin{bmatrix}\delta_c\\\delta_p\end{bmatrix}=\begin{bmatrix}b_c\\b_p\end{bmatrix}$$
+<p>$C$의 역행렬은 $3\times3$ 블록마다 계산할 수 있다. 점을 소거하면 카메라만의 방정식이 남는다(Schur complement).</p>
+$$(B-EC^{-1}E^\top)\,\delta_c=b_c-EC^{-1}b_p$$
+<p>카메라 1000대, 점 10만 개이면 미지수는 30만 6000개지만 이 방정식의 크기는 6000이다. $\delta_c$를 구한 뒤 $\delta_p$는 점마다 따로 계산한다.</p>
+<figure>
+<img src="img/sparsity.png" width="720" loading="lazy" alt="Jacobian, 정규방정식, Schur complement의 희소 구조">
+<figcaption>카메라 6대, 점 24개의 예. 색이 있는 부분만 0이 아니다. $S$의 $(i,k)$ 블록은 카메라 $i$와 $k$가 같은 점을 볼 때만 0이 아니다.</figcaption>
+</figure>
+<p>전체에 닮음변환을 적용해도 재투영 오차가 같으므로 해가 유일하지 않다(gauge freedom, 자유도 7). 첫 카메라의 자세와 스케일을 고정한다.</p>
+<h3>이상점 제거</h3>
+<p>재투영 오차가 크거나 삼각측량 각이 작은 관측을 제거하고, 빠진 점을 다시 삼각측량한다. 이 과정과 bundle adjustment를 반복한다.</p>
+
+<h2 id="s9">9. Incremental SfM과 Global SfM</h2>
+<div class="scroll"><table>
+<tr><th></th><th>Incremental</th><th>Global</th></tr>
+<tr><td>방법</td><td>이미지를 하나씩 추가</td><td>모든 카메라를 한 번에 추정</td></tr>
+<tr><td>순서</td><td>초기 쌍, 등록, 삼각측량, BA 반복</td><td>쌍별 상대 자세, rotation averaging, 위치 추정, BA</td></tr>
+<tr><td>속도</td><td>느림. BA를 여러 번 수행</td><td>빠름</td></tr>
+<tr><td>오차</td><td>순서에 따라 누적</td><td>전체에 분배됨</td></tr>
+<tr><td>이상점</td><td>강함</td><td>상대적으로 약함</td></tr>
+<tr><td>COLMAP 명령</td><td><code>mapper</code></td><td><code>global_mapper</code></td></tr>
+</table></div>
+<p>Rotation averaging은 쌍별 상대 회전 $R_{ij}$에서 $R_j=R_{ij}R_i$를 가장 잘 만족하는 전체 회전 $\{R_i\}$를 구하는 문제이다. 기존 global SfM은 이동 방향만으로 카메라 위치를 구하는 단계(translation averaging)가 불안정했다. GLOMAP은 이 단계를 카메라 위치와 3D 점을 함께 추정하는 방식으로 바꿔 incremental 방식과 비슷한 정확도를 얻었다. COLMAP 4.0(2026년 3월)부터 <code>global_mapper</code>로 포함되었다.</p>
+<p><code>global_mapper</code>는 초점거리의 초기값에 의존한다. 신뢰할 수 있는 값이 없으면 <code>view_graph_calibrator</code>를 먼저 실행한다.</p>
+
+<h2 id="s10">10. MVS</h2>
+<p>SfM의 출력은 특징점이 있는 위치의 점뿐이다. MVS(Multi-View Stereo)는 카메라 파라미터를 고정하고 모든 픽셀의 깊이를 추정한다. COLMAP은 PatchMatch stereo를 사용한다.</p>
+<ol>
+<li>이미지를 undistort한다.</li>
+<li>픽셀마다 깊이와 법선의 후보를 정하고, 해당 평면으로 다른 이미지를 옮겨 작은 영역의 색이 일치하는 정도를 계산한다. 좋은 후보를 이웃 픽셀로 전파하고 무작위로 변경하면서 반복한다.</li>
+<li>다른 이미지의 depth map과 일치하는 픽셀만 남겨 하나의 point cloud로 합친다.</li>
+<li>필요하면 mesh로 변환한다.</li>
+</ol>
+<p>텍스처가 없는 면, 반사면, 투명한 물체에서는 색의 일치로 깊이를 결정할 수 없어 구멍이 생긴다.</p>
+
+<h2 id="s11">11. COLMAP 사용법</h2>
+<h3>기본 명령</h3>
+<pre><code># 이미지는 data/images 에 둔다
+colmap feature_extractor \
+    --database_path data/database.db --image_path data/images \
+    --ImageReader.camera_model OPENCV --ImageReader.single_camera 1
+
+colmap exhaustive_matcher --database_path data/database.db
+
+mkdir -p data/sparse
+colmap mapper \
+    --database_path data/database.db --image_path data/images --output_path data/sparse
+
+# MVS (CUDA 필요)
+colmap image_undistorter \
+    --image_path data/images --input_path data/sparse/0 --output_path data/dense
+colmap patch_match_stereo --workspace_path data/dense
+colmap stereo_fusion --workspace_path data/dense --output_path data/dense/fused.ply</code></pre>
+<p>한 번에 실행하려면 <code>colmap automatic_reconstructor --workspace_path data --image_path data/images</code>를 사용한다. 옵션 이름은 버전에 따라 다르므로 <code>colmap mapper -h</code>로 확인한다.</p>
+<h3>매칭 방식</h3>
+<div class="scroll"><table>
+<tr><th>명령</th><th>사용하는 경우</th></tr>
+<tr><td><code>exhaustive_matcher</code></td><td>수백 장 이하. 모든 쌍을 비교</td></tr>
+<tr><td><code>sequential_matcher</code></td><td>비디오. 인접 프레임과 loop 검출</td></tr>
+<tr><td><code>vocab_tree_matcher</code></td><td>수천 장 이상</td></tr>
+<tr><td><code>spatial_matcher</code></td><td>GPS 등 위치 정보가 있는 경우</td></tr>
+</table></div>
+<h3>카메라 모델</h3>
+<div class="scroll"><table>
+<tr><th>모델</th><th>파라미터</th><th>사용하는 경우</th></tr>
+<tr><td><code>SIMPLE_PINHOLE</code></td><td>f, cx, cy</td><td>undistort한 이미지</td></tr>
+<tr><td><code>PINHOLE</code></td><td>fx, fy, cx, cy</td><td>undistort한 이미지. 3DGS 학습 입력</td></tr>
+<tr><td><code>SIMPLE_RADIAL</code></td><td>f, cx, cy, k</td><td>기본값. 파라미터를 모르는 일반 이미지</td></tr>
+<tr><td><code>OPENCV</code></td><td>fx, fy, cx, cy, k1, k2, p1, p2</td><td>calibration한 카메라. 같은 카메라의 이미지가 많은 경우</td></tr>
+<tr><td><code>OPENCV_FISHEYE</code></td><td>fx, fy, cx, cy, k1, k2, k3, k4</td><td>fisheye</td></tr>
+</table></div>
+<h3>내부 파라미터의 처리</h3>
+<ul>
+<li>같은 카메라, 같은 설정으로 찍은 이미지는 <code>--ImageReader.single_camera 1</code>로 파라미터를 공유한다. 미지수가 줄어 안정적이다.</li>
+<li>미리 측정한 값은 <code>--ImageReader.camera_params "fx,fy,cx,cy,k1,k2,p1,p2"</code>로 입력한다.</li>
+<li>입력한 값을 고정하려면 <code>mapper</code>에 <code>--Mapper.ba_refine_focal_length 0 --Mapper.ba_refine_extra_params 0</code>을 추가한다.</li>
+<li>주점은 기본적으로 최적화하지 않는다. 자세와 상쇄되어 불안정하기 때문이다.</li>
+</ul>
+
+<h2 id="s12">12. 출력 형식</h2>
+<p><code>sparse/0</code>에 <code>cameras</code>, <code>images</code>, <code>points3D</code> 파일이 저장된다(4.x는 <code>rigs</code>, <code>frames</code> 추가). 폴더가 0, 1, 2로 나뉘면 이미지가 서로 연결되지 않은 여러 모델로 복원된 것이다. 텍스트 형식은 <code>colmap model_converter --output_type TXT</code>로 얻는다.</p>
+<div class="scroll"><table>
+<tr><th>파일</th><th>한 항목의 내용</th></tr>
+<tr><td>cameras.txt</td><td>CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[]</td></tr>
+<tr><td>images.txt (첫째 줄)</td><td>IMAGE_ID, QW, QX, QY, QZ, TX, TY, TZ, CAMERA_ID, NAME</td></tr>
+<tr><td>images.txt (둘째 줄)</td><td>특징점의 X, Y, POINT3D_ID. 3D 점이 없으면 -1</td></tr>
+<tr><td>points3D.txt</td><td>POINT3D_ID, X, Y, Z, R, G, B, ERROR, TRACK[]</td></tr>
+</table></div>
+<h3>좌표 약속</h3>
+<ul>
+<li>자세는 world-to-camera이다. 카메라 위치는 $C=-R^\top t$이다.</li>
+<li>쿼터니언의 순서는 $(w,x,y,z)$이다.</li>
+<li>카메라 축은 OpenCV와 같다. $X$ 오른쪽, $Y$ 아래, $Z$ 앞이다.</li>
+<li>픽셀 좌표는 이미지의 왼쪽 위 꼭짓점이 $(0,0)$이고 첫 픽셀의 중심이 $(0.5,0.5)$이다. OpenCV는 첫 픽셀의 중심이 $(0,0)$이므로 $c_x,c_y$가 0.5만큼 다르다.</li>
+</ul>
+<p>다음은 images.txt를 읽어 camera-to-world 행렬로 바꾸는 코드이다.</p>
+<pre><code>import numpy as np
+from scipy.spatial.transform import Rotation
+
+def read_images(path):
+    """images.txt -&gt; {이미지 이름: (카메라 ID, 4x4 camera-to-world)}"""
+    lines = [l for l in open(path) if not l.startswith("#")]
+    out = {}
+    for l in lines[::2]:                    # 두 줄 중 첫 줄만 사용
+        e = l.split()
+        qw, qx, qy, qz, tx, ty, tz = map(float, e[1:8])
+        R = Rotation.from_quat([qx, qy, qz, qw]).as_matrix()    # SciPy는 (x, y, z, w)
+        T = np.eye(4)
+        T[:3, :3] = R.T
+        T[:3, 3] = -R.T @ [tx, ty, tz]
+        out[e[9]] = (int(e[8]), T)
+    return out</code></pre>
+<p>OpenGL 방식(NeRF, Blender)으로 바꾸려면 결과의 2, 3번째 열에 $-1$을 곱한다.</p>
+
+<h2 id="s13">13. 활용</h2>
+<h3>카메라 자세를 아는 경우</h3>
+<p>로봇, 모션 캡처 등으로 자세를 알고 3D 점만 필요하면 <code>cameras.txt</code>, <code>images.txt</code>를 직접 작성하고 <code>points3D.txt</code>를 빈 파일로 둔다. 특징점 검출과 매칭을 실행한 뒤 <code>point_triangulator</code>를 실행한다. 이미지 ID는 데이터베이스와 같아야 한다.</p>
+<h3>새 이미지의 추가</h3>
+<p>새 이미지의 특징점을 검출하고 기존 이미지와 매칭한 뒤 <code>image_registrator</code>로 등록한다. 기존 모델에서 이미지 위치를 찾는 localization에 사용한다.</p>
+<h3>실제 스케일</h3>
+<p>SfM의 결과는 스케일, 회전, 이동(Sim(3))이 임의이다. 카메라 3대 이상의 실제 위치(GPS 등)를 입력하여 <code>model_aligner</code>로 정렬하거나, 길이를 아는 물체로 비율을 계산하여 곱한다.</p>
+<h3>동적 물체의 제외</h3>
+<p>움직이는 사람이나 차량의 영역을 <code>--ImageReader.mask_path</code>로 지정한다. 값이 0인 픽셀에서는 특징점을 검출하지 않는다.</p>
+<h3>NeRF, 3DGS의 입력</h3>
+<p>카메라 자세와 undistort한 이미지를 사용한다. 3DGS는 희소한 점을 Gaussian의 초기 위치로 사용한다. 자세의 오차는 렌더링 결과의 흐림으로 나타난다.</p>
+
+<h2 id="s14">14. 촬영 방법</h2>
+<ul>
+<li>인접한 이미지가 60~80% 겹치게 한다. 각 부분이 이미지 3장 이상에 보여야 한다.</li>
+<li>제자리에서 회전하지 않고 위치를 이동한다. 회전만 하면 삼각측량을 할 수 없다.</li>
+<li>인접한 이미지가 같은 지점을 보는 각도의 차이는 5~15°로 한다.</li>
+<li>노출, 초점, 줌을 고정한다.</li>
+<li>시작 위치로 돌아와 촬영을 끝낸다. 누적 오차를 보정할 수 있다.</li>
+<li>비디오는 모든 프레임을 사용하지 않고 초당 2~5장을 추출하며, 흐린 프레임을 제외한다.</li>
+</ul>
+
+<h2 id="s15">15. 실패의 원인과 대응</h2>
+<div class="scroll"><table>
+<tr><th>증상</th><th>원인</th><th>대응</th></tr>
+<tr><td>등록된 이미지가 적음</td><td>겹침 부족, 텍스처 부족</td><td>이미지 추가, exhaustive 매칭, 학습 기반 특징점(ALIKED, LightGlue)</td></tr>
+<tr><td>모델이 여러 개로 나뉨</td><td>그룹 사이를 잇는 이미지가 없음</td><td>중간 위치의 이미지 추가, <code>model_merger</code></td></tr>
+<tr><td>초기 쌍을 찾지 못함</td><td>회전만 있는 움직임, baseline 부족</td><td>이동하면서 다시 촬영, 초기 쌍을 직접 지정</td></tr>
+<tr><td>다른 장소가 겹쳐 복원됨</td><td>반복되는 구조(창문, 대칭 건물)</td><td>비디오는 sequential 매칭, 잘못된 쌍 제거</td></tr>
+<tr><td>평면이 그릇 모양으로 휨</td><td>왜곡 계수의 추정 오류</td><td>미리 측정한 파라미터를 고정, 카메라 방향을 다양하게 촬영</td></tr>
+<tr><td>초점거리가 비정상적인 값</td><td>전진 움직임, 평면 장면</td><td>파라미터 공유, EXIF 또는 측정값 사용</td></tr>
+<tr><td>매칭이나 BA가 느림</td><td>이미지 수, 특징점 수</td><td>vocab tree 매칭, <code>global_mapper</code>, 이미지 축소</td></tr>
+</table></div>
+<h3>결과의 확인</h3>
+<p><code>colmap model_analyzer --path data/sparse/0</code>으로 다음 값을 확인한다.</p>
+<ul>
+<li>등록된 이미지의 비율</li>
+<li>평균 재투영 오차: 보통 0.5~1px</li>
+<li>평균 track 길이: 점 하나를 관측한 이미지의 수. 3 이상이 바람직하다.</li>
+<li>추정한 초점거리: EXIF 값과 비교한다.</li>
+</ul>
+<p>GUI에서 카메라 위치가 실제 촬영 경로와 같은지 확인한다. 재투영 오차가 작아도 구조가 틀릴 수 있다.</p>
+
+<h2 id="s16">16. 학습 기반 방법과의 관계</h2>
+<div class="scroll"><table>
+<tr><th>단계</th><th>학습 기반 대체</th></tr>
+<tr><td>특징점, 매칭</td><td>SuperPoint, ALIKED, LightGlue, LoFTR, MASt3R</td></tr>
+<tr><td>전체 과정</td><td>VGGSfM, MASt3R-SfM</td></tr>
+<tr><td>카메라와 3D의 직접 예측</td><td>DUSt3R, VGGT, π³, Depth Anything 3</td></tr>
+</table></div>
+<p>이미지가 적거나, 겹침이 작거나, 텍스처가 부족하면 학습 기반 방법이 유리하다. 이미지가 충분하고 텍스처가 있으면 bundle adjustment를 사용하는 SfM이 더 정밀하다. 두 방법을 결합하여 신경망의 출력을 초기값으로 사용하고 bundle adjustment로 정밀화할 수 있다. <a href="../dust3r/">DUSt3R, MASt3R, VGGT</a>에서 다룬다.</p>
+
+<h2 id="s17">17. NumPy 구현</h2>
+<p>카메라 8대, 점 300개의 합성 장면에서 incremental SfM을 수행한다. 관측 노이즈는 0.5px이고 대응의 10%는 오류이다. 파일: <a href="sfm_demo.py">sfm_demo.py</a>.</p>
+<pre><code>import cv2
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.sparse import lil_matrix
+
+rng = np.random.default_rng(0)
+K = np.array([[800, 0, 640], [0, 800, 360], [0, 0, 1.0]])
+N_CAM, N_PT = 8, 300
+
+def project(poses, X, cam, pt):
+    """poses: (C,6) = (rotvec, t), world-to-camera"""
+    R = np.array([cv2.Rodrigues(p[:3])[0] for p in poses])
+    Xc = np.einsum("nij,nj-&gt;ni", R[cam], X[pt]) + poses[cam, 3:]
+    return Xc[:, :2] / Xc[:, 2:] * [K[0, 0], K[1, 1]] + K[:2, 2]
+
+def center(p):
+    return -cv2.Rodrigues(p[:3])[0].T @ p[3:]
+
+# 1. 합성 장면: 물체 주위를 도는 카메라 8대, 관측 노이즈 0.5 px
+X_gt = rng.uniform(-1, 1, (N_PT, 3))
+gt = np.zeros((N_CAM, 6))
+for i, a in enumerate(np.linspace(-0.7, 0.7, N_CAM)):
+    C = np.array([5 * np.sin(a), -0.5, -5 * np.cos(a)])
+    z = -C / np.linalg.norm(C)
+    x = np.cross([0, 1, 0], z); x /= np.linalg.norm(x)
+    R = np.stack([x, np.cross(z, x), z])
+    gt[i] = np.r_[cv2.Rodrigues(R)[0].ravel(), -R @ C]
+cam, pt = np.repeat(np.arange(N_CAM), N_PT), np.tile(np.arange(N_PT), N_CAM)
+uv = project(gt, X_gt, cam, pt) + rng.normal(0, 0.5, (len(cam), 2))
+bad = rng.random(len(uv)) &lt; 0.1                     # 잘못된 매칭 10%
+uv[bad] = rng.uniform([0, 0], [1280, 720], (bad.sum(), 2))
+obs = uv.reshape(N_CAM, N_PT, 2)
+
+# 2. 초기화: 이미지 두 장에서 essential matrix와 상대 자세
+i0, i1 = 0, 3
+E, m = cv2.findEssentialMat(obs[i0], obs[i1], K, method=cv2.RANSAC, prob=0.999, threshold=1.5)
+_, R, t, m = cv2.recoverPose(E, obs[i0], obs[i1], K, mask=m)
+print(f"초기 쌍 ({i0},{i1}) inlier: {(m &gt; 0).sum()} / {N_PT}")
+poses = {i0: np.zeros(6), i1: np.r_[cv2.Rodrigues(R)[0].ravel(), t.ravel()]}
+
+def triangulate(j, cams):
+    """점 j를 등록된 카메라로 삼각측량(DLT)하고 재투영 오차로 이상점 제거"""
+    cams = list(cams)
+    while len(cams) &gt;= 2:
+        A = []
+        for c in cams:
+            P = K @ np.c_[cv2.Rodrigues(poses[c][:3])[0], poses[c][3:]]
+            u, v = obs[c, j]
+            A += [u * P[2] - P[0], v * P[2] - P[1]]
+        X = np.linalg.svd(np.array(A))[2][-1]
+        X = X[:3] / X[3]
+        e = [np.linalg.norm(project(poses[c][None], X[None], [0], [0])[0] - obs[c, j]) for c in cams]
+        if max(e) &lt; 4:
+            return X, cams
+        cams.pop(int(np.argmax(e)))
+    return None, []
+
+points = {}
+for j in np.flatnonzero(m.ravel()):
+    X, cs = triangulate(j, [i0, i1])
+    if X is not None:
+        points[j] = X
+
+# 3. 나머지 이미지를 PnP로 등록하고 점을 다시 삼각측량
+for c in sorted(set(range(N_CAM)) - {i0, i1}, key=lambda c: abs(c - 1.5)):
+    ids = np.array(sorted(points))
+    ok, rv, t, inl = cv2.solvePnPRansac(np.array([points[j] for j in ids]), obs[c, ids], K, None, reprojectionError=4)
+    poses[c] = np.r_[rv.ravel(), t.ravel()]
+    print(f"이미지 {c} 등록: inlier {len(inl)} / {len(ids)}")
+    for j in range(N_PT):
+        X, cs = triangulate(j, [k for k in poses])
+        if X is not None:
+            points[j] = X
+
+# 4. Bundle adjustment
+ids = np.array(sorted(points))
+P0, X0 = np.array([poses[c] for c in range(N_CAM)]), np.array([points[j] for j in ids])
+ci, pi = np.repeat(np.arange(N_CAM), len(ids)), np.tile(np.arange(len(ids)), N_CAM)
+z = obs[ci, ids[pi]]
+
+def residual(x):
+    return (project(x[:6*N_CAM].reshape(-1, 6), x[6*N_CAM:].reshape(-1, 3), ci, pi) - z).ravel()
+
+S = lil_matrix((2 * len(ci), 6 * N_CAM + 3 * len(ids)), dtype=int)
+r = np.arange(len(ci))
+for k in range(2):
+    for d in range(6): S[2*r + k, 6*ci + d] = 1
+    for d in range(3): S[2*r + k, 6*N_CAM + 3*pi + d] = 1
+sol = least_squares(residual, np.r_[P0.ravel(), X0.ravel()], jac_sparsity=S, loss="cauchy", f_scale=1.0, x_scale="jac")
+P1, X1 = sol.x[:6*N_CAM].reshape(-1, 6), sol.x[6*N_CAM:].reshape(-1, 3)
+
+# 5. 평가: 정답에 Sim(3)로 정렬
+def ate(P):
+    A, B = np.array([center(p) for p in P]), np.array([center(p) for p in gt])
+    a, b = A.mean(0), B.mean(0)
+    U, D, Vt = np.linalg.svd((B - b).T @ (A - a))
+    W = np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))])
+    s = (D * np.diag(W)).sum() / ((A - a) ** 2).sum()
+    return np.sqrt((((s * (U @ W @ Vt @ (A - a).T).T + b - B) ** 2).sum(1)).mean())
+
+med = lambda x: np.median(np.linalg.norm(residual(x).reshape(-1, 2), axis=1))
+print(f"복원한 점: {len(ids)}개")
+print(f"재투영 오차 중앙값: {med(np.r_[P0.ravel(), X0.ravel()]):.3f} -&gt; {med(sol.x):.3f} px")
+print(f"카메라 위치 오차(ATE): {ate(P0):.4f} -&gt; {ate(P1):.4f}")</code></pre>
+<p>출력:</p>
+<pre><code>초기 쌍 (0,3) inlier: 231 / 300
+이미지 1 등록: inlier 206 / 231
+이미지 2 등록: inlier 234 / 272
+이미지 4 등록: inlier 255 / 283
+이미지 5 등록: inlier 263 / 294
+이미지 6 등록: inlier 272 / 298
+이미지 7 등록: inlier 270 / 300
+복원한 점: 300개
+재투영 오차 중앙값: 0.591 -> 0.541 px
+카메라 위치 오차(ATE): 0.0068 -> 0.0021</code></pre>
+<p>Bundle adjustment 후 카메라 위치 오차가 약 1/3로 줄어든다. 재투영 오차는 노이즈 수준(0.5px)까지만 줄어든다.</p>
+
+<h2 id="s18">18. 참고자료</h2>
+<ul>
+<li>J. Schönberger, J.-M. Frahm, <a href="https://openaccess.thecvf.com/content_cvpr_2016/papers/Schonberger_Structure-From-Motion_Revisited_CVPR_2016_paper.pdf">Structure-from-Motion Revisited</a>, CVPR 2016. COLMAP의 SfM</li>
+<li>J. Schönberger et al., Pixelwise View Selection for Unstructured Multi-View Stereo, ECCV 2016. COLMAP의 MVS</li>
+<li>L. Pan et al., <a href="https://arxiv.org/abs/2407.20219">Global Structure-from-Motion Revisited</a>, ECCV 2024. GLOMAP</li>
+<li>B. Triggs et al., Bundle Adjustment: A Modern Synthesis, 1999</li>
+<li>COLMAP 문서: <a href="https://colmap.github.io/tutorial.html">Tutorial</a>, <a href="https://colmap.github.io/cli.html">CLI</a>, <a href="https://colmap.github.io/format.html">출력 형식</a>, <a href="https://colmap.github.io/faq.html">FAQ</a>, <a href="https://colmap.github.io/cameras.html">카메라 모델</a></li>
+<li>R. Hartley, A. Zisserman, <i>Multiple View Geometry in Computer Vision</i>, 2nd ed., 2004</li>
+</ul>
+<p class="credit">그림은 직접 제작한 것이다.</p>
+</main>
+</body>
+</html>

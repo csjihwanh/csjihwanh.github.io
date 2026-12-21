@@ -498,6 +498,7 @@ $$u=f_x\frac{X}{\alpha d+(1-\alpha)Z}+c_x,\qquad v=f_y\frac{Y}{\alpha d+(1-\alph
 </ul>
 
 <h2 id="s12">12. 캘리브레이션</h2>
+<p>자세한 내용은 <a href="../calibration/">Camera Calibration</a>에서 다룬다.</p>
 <p>캘리브레이션은 $K$와 왜곡 계수를 추정하는 과정이다. 체커보드를 이용하는 Zhang의 방법이 널리 쓰인다. 체커보드는 칸의 크기를 알고 있으므로 모서리의 3D 좌표와 픽셀 좌표의 대응을 얻을 수 있다.</p>
 <ol>
 <li>체커보드를 여러 각도와 위치에서 촬영한다.</li>
@@ -581,6 +582,7 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <p>$[t]_\times$는 외적을 나타내는 행렬, $E$는 essential matrix이다. 이 식은 $d_2$, $Rd_1$, $t$가 한 평면에 있다는 조건이다. Pinhole의 픽셀 좌표에서는 fundamental matrix $F=K_2^{-\top}EK_1^{-1}$를 사용한다.</p>
 <p>Fisheye에서는 epipolar line이 곡선이 되므로 $F$를 사용할 수 없다. Ray 방향에 대한 $d_2^\top E\,d_1=0$은 그대로 성립한다.</p>
 <h3>관련 개념</h3>
+<p>SfM과 bundle adjustment는 <a href="../sfm/">SfM and COLMAP</a>, 카메라 자세의 계산은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
 <ul>
 <li>Stereo: 정렬된 두 카메라에서 $Z=fB/\text{disparity}$이다. $B$는 두 카메라 사이의 거리(baseline)이다.</li>
 <li>PnP: 3D 점과 픽셀의 대응에서 카메라 자세 $[R\mid t]$를 구한다.</li>
