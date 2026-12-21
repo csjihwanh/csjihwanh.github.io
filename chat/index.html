@@ -120,7 +120,7 @@ const recent=()=>{ // 서버에 올릴 최근 묶음
 
 const links=SERVERS.map(url=>{
   const s={ready:false,timer:0};
-  const c=mqtt.connect(url,{protocolVersion:5,clientId:'chat-'+rand(14),clean:true,keepalive:30,connectTimeout:10000,reconnectPeriod:3000,resubscribe:false,queueQoSZero:false});
+  const c=mqtt.connect(url,{protocolVersion:5,clientId:'chat-'+rand(14),clean:true,keepalive:30,connectTimeout:20000,reconnectPeriod:1500,resubscribe:false,queueQoSZero:false});
   s.push=async()=>{
     clearTimeout(s.timer);s.timer=0;
     if(!s.ready||!c.connected||!list.length)return;
@@ -129,7 +129,10 @@ const links=SERVERS.map(url=>{
   };
   const later=()=>{s.timer||=setTimeout(s.push,300+Math.random()*1500)};
   const go=()=>{if(!s.ready){s.ready=true;status()}};
-  c.on('connect',()=>c.subscribe(topic,{qos:0},e=>{if(!e)setTimeout(()=>{if(c.connected&&!s.ready){go();if(list.length)later()}},1200)}));
+  // 기록을 보관하지 않는 서버도 있어, 들어오면 빈 묶음을 보내 접속 중인 사람에게 지난 대화를 청한다.
+  const hello=async()=>{const b=await seal([]);if(c.connected)c.publish(topic,b,{qos:0,retain:false})};
+  s.redo=()=>{s.ready=false;c.reconnect()};
+  c.on('connect',()=>c.subscribe(topic,{qos:0},e=>{if(!e)hello();if(!e)setTimeout(()=>{if(c.connected&&!s.ready){go();if(list.length)later()}},1200)}));
   c.on('close',()=>{s.ready=false;status()});
   c.on('error',()=>{});
   c.on('message',async(_,p)=>{
@@ -143,11 +146,21 @@ const links=SERVERS.map(url=>{
   });
   return s;
 });
-let down=0;
+let down=0,hiddenAt=0,redoAt=0;
 function status(){
   if(links.some(s=>s.ready)){clearTimeout(down);down=0;fail('');$('note').hidden=true}
-  else down||=setTimeout(()=>fail('연결이 안 됩니다. 연결되면 쓴 글을 자동으로 보냅니다.'),10000);
+  else if(!document.hidden)down||=setTimeout(()=>fail('다시 연결하는 중입니다. 쓴 글은 연결되면 자동으로 보냅니다.'),15000);
 }
+// 화면이 꺼지거나 다른 앱에 다녀오면 연결이 끊겨 있으므로, 돌아오는 즉시 새로 연결한다.
+const redo=()=>{
+  if(Date.now()-redoAt<3000)return;
+  redoAt=Date.now();clearTimeout(down);down=0;links.forEach(s=>s.redo());status();
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();clearTimeout(down);down=0}
+  else if(Date.now()-hiddenAt>15000||!links.some(s=>s.ready))redo();
+});
+addEventListener('online',redo);
 status();
 setInterval(()=>{if(list.some(x=>x.wait))links.forEach(s=>s.push())},5000);
 
