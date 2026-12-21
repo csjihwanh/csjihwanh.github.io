@@ -1,42 +1,39 @@
-body{font-family:'Times New Roman',Times,'Noto Serif KR','Nanum Myeongjo',AppleMyungjo,Batang,serif;line-height:1.75;margin:0;color:#000;background:#fff;word-break:keep-all;overflow-wrap:break-word}
-.wrap{width:88%;max-width:800px;margin:20px auto 60px}
-a{color:#0073e6;text-decoration:none}
-a:hover{text-decoration:underline}
-h1{text-align:center;line-height:1.3;margin:30px 0 8px}
-h2{margin:56px 0 12px;padding-top:12px;border-top:1px solid #ddd;line-height:1.35}
-h3{margin:30px 0 8px;line-height:1.4}
-.meta,.crumb{color:#666;font-size:.9em}
-.meta{text-align:center;margin:0 0 30px}
-.entries{list-style:none;padding:0}
-.entries li{margin-bottom:22px}
-.entries .date{font-weight:bold}
-.entries p{margin:4px 0 0}
-.toc{columns:2;column-gap:36px;padding-left:22px;margin:10px 0 0}
-.toc li{break-inside:avoid;margin-bottom:4px}
-figure{margin:26px 0;text-align:center}
-figure img,figure svg{max-width:100%;height:auto}
-figcaption{color:#555;font-size:.88em;line-height:1.6;margin-top:8px;text-align:left}
-.credit{color:#777;font-size:.92em}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.row.two{grid-template-columns:repeat(2,1fr)}
-.row div{font-size:.88em;line-height:1.5}
-.row img{display:block;width:100%;margin-bottom:4px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.94em;margin:14px 0}
-th,td{border-bottom:1px solid #ddd;padding:7px 10px 7px 0;text-align:left;vertical-align:top}
-th{border-bottom:1px solid #000}
-pre{background:#f6f6f6;padding:14px 16px;overflow-x:auto;font-size:13.5px;line-height:1.55}
-code{font-family:Menlo,Consolas,'Noto Sans Mono CJK KR',monospace;font-size:.88em}
-pre code{font-size:1em}
-.key{border:1px solid #bbb;padding:12px 18px;margin:20px 0}
-.key p{margin:4px 0}
-.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
-.demo{border:1px solid #bbb;padding:14px 16px;margin:20px 0}
-.demo canvas{display:block;width:100%;height:auto;background:#fff;border:1px solid #ddd}
-.demo label{display:grid;grid-template-columns:9.5em 1fr 4.5em;gap:10px;align-items:center;font-size:.92em;margin-top:8px}
-.demo input[type=range]{width:100%;accent-color:#0073e6}
-.demo output{text-align:right;font-variant-numeric:tabular-nums}
-.demo .mode{margin-bottom:10px}
-.demo .mode label{display:inline-block;margin:0 18px 0 0}
-.demo .read{font-size:.92em;margin:12px 0 0}
-@media(max-width:600px){.toc{columns:1}.row{grid-template-columns:1fr 1fr}.row.two{grid-template-columns:1fr}.demo label{grid-template-columns:7em 1fr 4em}}
+body {
+    font-family: 'Times New Roman', Times, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', serif;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+header, main {
+    width: 80%;
+    max-width: 800px;
+    margin: 20px auto;
+}
+header { text-align: center; }
+.toc a { color: #0073e6; text-decoration: none; }
+.news { list-style: none; padding: 0; }
+.news li { margin-bottom: 8px; }
+.news-date { font-weight: bold; }
+figure { margin: 20px 0; text-align: center; }
+figure img, figure svg { max-width: 100%; height: auto; }
+figcaption, .row div, .demo label, .read { font-size: 0.9em; }
+.credit { color: #666; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.row.two { grid-template-columns: repeat(2, 1fr); }
+.row img { display: block; width: 100%; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+pre { overflow-x: auto; border: 1px solid #ccc; padding: 10px; font-size: 13px; line-height: 1.5; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.demo canvas { display: block; width: 100%; height: auto; border: 1px solid #ccc; }
+.demo label { display: grid; grid-template-columns: 9em 1fr 4em; gap: 10px; align-items: center; margin-top: 6px; }
+.demo .mode label { display: inline-block; margin: 0 16px 10px 0; }
+.demo output { text-align: right; }
+@media (max-width: 700px) {
+    .row { grid-template-columns: 1fr 1fr; }
+    .demo label { grid-template-columns: 7em 1fr 3.5em; }
+}

@@ -3,73 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Camera Models: Pinhole부터 Fisheye까지</title>
-<meta name="description" content="Pinhole과 fisheye 카메라 모델을 기초부터 정리한 노트">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap">
+<title>Camera Models - Jihwan Hong</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=2">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
 </head>
 <body>
-<div class="wrap">
-<p class="crumb"><a href="/">Jihwan Hong</a> / <a href="../">Study</a></p>
-<h1>Camera Models: Pinhole부터 Fisheye까지</h1>
-<p class="meta">Dec. 21, 2026</p>
-
-<p>카메라 모델은 <b>3D 공간의 점이 이미지의 어느 픽셀에 찍히는지 알려주는 함수</b>입니다. 이 글은 그 함수를 바닥부터 만들어 갑니다. 선형대수의 행렬 곱만 알면 읽을 수 있습니다.</p>
-
-<div class="key">
-<p><b>전체를 네 줄로</b></p>
-<p>1. $[R\mid t]$가 점을 월드 좌표에서 카메라 좌표로 옮깁니다. (카메라가 어디에 있는가)</p>
-<p>2. 투영 함수가 3D 방향을 2D 위치로 바꿉니다. (pinhole과 fisheye가 갈리는 곳)</p>
-<p>3. $K$가 그 위치를 픽셀 단위로 바꿉니다. (카메라 내부가 어떻게 생겼는가)</p>
-<p>4. Pinhole은 $r=f\tan\theta$, fisheye는 대표적으로 $r=f\theta$입니다.</p>
-</div>
-
+<header>
+<h1>Camera Models</h1>
+<p><a href="/">Home</a> | <a href="../">Study</a></p>
+</header>
+<main>
+<p>카메라 모델은 3D 공간의 점이 이미지의 어느 픽셀에 찍히는지 정하는 함수입니다.</p>
+<ol>
+<li>$[R\mid t]$: 점을 월드 좌표에서 카메라 좌표로 옮깁니다.</li>
+<li>투영 함수: 3D 방향을 2D 위치로 바꿉니다. Pinhole은 $r=f\tan\theta$, fisheye는 대표적으로 $r=f\theta$입니다.</li>
+<li>$K$: 2D 위치를 픽셀 단위로 바꿉니다.</li>
+</ol>
+<h2>Contents</h2>
 <ol class="toc">
-<li><a href="#s1">카메라가 하는 일</a></li>
+<li><a href="#s1">Pinhole camera의 원리</a></li>
 <li><a href="#s2">Pinhole 투영 유도</a></li>
 <li><a href="#s3">동차좌표</a></li>
-<li><a href="#s4">네 개의 좌표계</a></li>
+<li><a href="#s4">좌표계</a></li>
 <li><a href="#s5">외부 파라미터 [R|t]</a></li>
 <li><a href="#s6">내부 파라미터 K</a></li>
-<li><a href="#s7">전체 과정을 숫자로</a></li>
-<li><a href="#s8">거꾸로: 픽셀에서 ray로</a></li>
+<li><a href="#s7">투영 행렬과 계산 예제</a></li>
+<li><a href="#s8">역투영 (unprojection)</a></li>
 <li><a href="#s9">렌즈 왜곡</a></li>
 <li><a href="#s10">Fisheye 카메라</a></li>
-<li><a href="#s11">직접 만져보기</a></li>
+<li><a href="#s11">Pinhole / fisheye 비교 데모</a></li>
 <li><a href="#s12">캘리브레이션</a></li>
 <li><a href="#s13">Undistortion</a></li>
-<li><a href="#s14">카메라가 두 대일 때</a></li>
-<li><a href="#s15">딥러닝에서 만나는 곳</a></li>
-<li><a href="#s16">코드로 확인하기</a></li>
+<li><a href="#s14">두 카메라의 기하 (epipolar geometry)</a></li>
+<li><a href="#s15">딥러닝에서의 사용</a></li>
+<li><a href="#s16">NumPy 구현</a></li>
 <li><a href="#s17">자주 하는 실수</a></li>
 <li><a href="#s18">용어 정리와 참고자료</a></li>
 </ol>
 
-<h2 id="s1">1. 카메라가 하는 일</h2>
-<p>물체의 한 점에서는 빛이 사방으로 퍼져 나갑니다. 필름만 덩그러니 두면 필름의 모든 곳에 모든 점의 빛이 섞여 들어와 아무 상도 맺히지 않습니다. 상을 만들려면 <b>필름의 한 위치에 한 방향의 빛만</b> 닿게 해야 합니다.</p>
+<h2 id="s1">1. Pinhole camera의 원리</h2>
+<p>물체의 한 점에서는 빛이 사방으로 퍼져 나갑니다. 필름만 두면 필름의 모든 곳에 모든 점의 빛이 섞여 들어와 아무 상도 맺히지 않습니다. 상을 만들려면 <b>필름의 한 위치에 한 방향의 빛만</b> 닿게 해야 합니다.</p>
 <p>가장 단순한 방법이 벽에 작은 구멍 하나를 뚫는 것입니다. 구멍을 지나는 직선은 방향마다 하나뿐이므로, 물체의 점과 필름의 점이 일대일로 이어집니다. 이것이 <b>pinhole camera</b>(바늘구멍 사진기)입니다. 직선이 구멍에서 교차하기 때문에 상은 위아래와 좌우가 뒤집힙니다.</p>
 <figure>
 <img src="https://upload.wikimedia.org/wikipedia/commons/3/3b/Pinhole-camera.svg" width="520" alt="나무에서 나온 빛이 바늘구멍을 지나 상자 안쪽에 뒤집힌 상을 맺는 그림">
 <figcaption>바늘구멍을 지난 빛이 뒤집힌 상을 맺는다. <span class="credit">그림: <a href="https://commons.wikimedia.org/wiki/File:Pinhole-camera.svg">DrBob, Pbroks13</a>, public domain</span></figcaption>
 </figure>
-<p>이 원리는 사진보다 훨씬 오래되었습니다. 어두운 상자에 맺힌 상을 종이에 따라 그리던 도구가 camera obscura이고, camera라는 단어도 여기서 왔습니다(라틴어로 "방"). 아래 그림의 장치는 구멍 자리에 렌즈(B)를 끼우고, 거울(M)로 상을 위쪽 화면으로 꺾었습니다.</p>
+<p>어두운 상자에 맺힌 상을 종이에 따라 그리던 도구가 camera obscura이고, camera라는 단어도 여기서 왔습니다(라틴어로 "방"). 아래 그림의 장치는 구멍 자리에 렌즈(B)를 끼우고, 거울(M)로 상을 위쪽 화면으로 꺾었습니다.</p>
 <figure>
 <img src="https://upload.wikimedia.org/wikipedia/commons/f/fd/Camera_Obscura_box18thCentury.jpg" width="400" loading="lazy" alt="상자형 camera obscura로 그림을 그리는 사람의 삽화">
 <figcaption>상자형 camera obscura. <span class="credit">그림: <a href="https://commons.wikimedia.org/wiki/File:Camera_Obscura_box18thCentury.jpg">작자 미상</a>, public domain</span></figcaption>
 </figure>
-<h3>그럼 렌즈는 왜 있나</h3>
+<h3>렌즈의 역할</h3>
 <p>구멍이 작을수록 상은 선명해지지만 빛이 적게 들어와 어둡습니다. (너무 작아지면 회절 때문에 오히려 다시 흐려집니다.) 구멍을 키우면 밝아지지만 여러 방향의 빛이 섞여 흐려집니다. <b>렌즈는 큰 구멍으로 빛을 많이 받으면서도, 한 점에서 나온 빛을 다시 한 점으로 모아</b> 이 모순을 풉니다.</p>
 <p>대신 렌즈에는 초점이 맞는 거리가 생기고, 빛이 휘면서 왜곡이 생깁니다. 그래도 렌즈 중심을 지나는 빛만 보면 pinhole과 똑같이 직진하는 것으로 볼 수 있습니다. 그래서 렌즈가 있는 보통 카메라도 "pinhole + 약간의 왜곡"으로 모델링합니다.</p>
-<h3>사라지는 정보: 깊이</h3>
+<h3>깊이 정보의 손실</h3>
 <p>한 직선 위의 모든 점은 같은 픽셀에 찍힙니다. 그래서 사진 한 장만으로는 "작고 가까운 물체"와 "크고 먼 물체"를 구분할 수 없습니다. 3D 비전의 많은 문제가 결국 <b>투영하면서 잃어버린 깊이를 되찾는 일</b>입니다.</p>
 
 <h2 id="s2">2. Pinhole 투영 유도</h2>
 <p>구멍(카메라 중심)을 원점에 두고, 카메라가 바라보는 방향을 $Z$축으로 잡습니다. 이 축을 <b>광축</b>(optical axis)이라고 합니다. 실제 필름은 구멍 뒤에 있어 상이 뒤집히지만, 계산할 때는 구멍 <b>앞쪽</b> 거리 $f$에 가상의 이미지 평면을 둡니다. 크기는 같고 뒤집히지 않아 편합니다.</p>
 <figure>
-<svg viewBox="0 0 700 270" width="700" role="img" aria-label="닮은 삼각형으로 투영식을 유도하는 옆모습 그림" font-family="'Times New Roman','Noto Serif KR',serif" font-size="16">
+<svg viewBox="0 0 700 270" width="700" role="img" aria-label="닮은 삼각형으로 투영식을 유도하는 옆모습 그림" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="16">
 <line x1="60" y1="190" x2="670" y2="190" stroke="#888"/><text x="640" y="212" fill="#555">Z (광축)</text>
 <path d="M60 190L560 60V190Z" fill="#0073e6" fill-opacity=".07"/><path d="M60 190L240 143.2V190Z" fill="#d1495b" fill-opacity=".16"/>
 <line x1="60" y1="190" x2="560" y2="60" stroke="#0073e6" stroke-width="2"/>
@@ -86,10 +81,10 @@
 <p>두 삼각형이 닮았으므로 밑변과 높이의 비가 같습니다.</p>
 $$\frac{x}{f}=\frac{X}{Z}\quad\Rightarrow\quad x=f\frac{X}{Z},\qquad y=f\frac{Y}{Z}$$
 <p>이것이 pinhole 투영의 전부입니다. 핵심은 <b>깊이 $Z$로 나눈다</b>는 것입니다. 두 배 멀어지면 절반 크기로 보입니다.</p>
-<h3>각도로 다시 쓰기</h3>
+<h3>입사각으로 표현</h3>
 <p>광축과 빛 사이의 각도(입사각)를 $\theta$, 이미지 중심에서 찍힌 점까지의 거리를 $r$이라고 하면, 위 그림에서 바로 다음을 얻습니다.</p>
 $$r=f\tan\theta$$
-<p>이 형태를 기억해 두세요. 나중에 fisheye는 이 식의 $\tan\theta$만 다른 함수로 바꾼 것으로 나옵니다.</p>
+<p>Fisheye는 이 식의 $\tan\theta$만 다른 함수로 바꾼 것으로 나옵니다.</p>
 <h3>Pinhole 투영의 성질</h3>
 <ul>
 <li><b>직선은 직선으로</b> 찍힙니다. (카메라 중심을 지나는 직선만 예외로 점이 됩니다.)</li>
@@ -103,10 +98,10 @@ $$(u,v)\;\to\;\begin{bmatrix}u\\v\\1\end{bmatrix},\qquad \begin{bmatrix}a\\b\\c\
 <p>이 약속에서는 $(2,4,2)$와 $(1,2,1)$이 같은 점 $(1,2)$입니다. 0이 아닌 상수를 곱해도 같은 점이라는 뜻이고, 이 상수배가 바로 "같은 직선 위의 점은 같은 픽셀"이라는 성질과 맞아떨어집니다.</p>
 <p>이득이 하나 더 있습니다. 3D 점에 1을 붙여 $(X,Y,Z,1)$로 쓰면 <b>회전과 이동을 행렬 하나로</b> 표현할 수 있습니다. 회전만으로는 원점이 움직이지 않는데, 붙여 둔 1이 이동량 $t$를 더해 주는 역할을 합니다.</p>
 
-<h2 id="s4">4. 네 개의 좌표계</h2>
+<h2 id="s4">4. 좌표계</h2>
 <p>3D 점이 픽셀이 되기까지 좌표계를 세 번 갈아탑니다.</p>
 <figure class="scroll">
-<svg viewBox="0 0 760 130" width="760" style="min-width:600px" role="img" aria-label="월드 좌표에서 카메라 좌표, 정규화 이미지 좌표, 픽셀 좌표로 가는 흐름" font-family="'Times New Roman','Noto Serif KR',serif" font-size="15" text-anchor="middle">
+<svg viewBox="0 0 760 130" width="760" style="min-width:600px" role="img" aria-label="월드 좌표에서 카메라 좌표, 정규화 이미지 좌표, 픽셀 좌표로 가는 흐름" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15" text-anchor="middle">
 <g fill="#fff" stroke="#333"><rect x="5" y="35" width="130" height="60"/><rect x="210" y="35" width="130" height="60"/><rect x="415" y="35" width="130" height="60"/><rect x="620" y="35" width="130" height="60"/></g>
 <text x="70" y="61" font-weight="bold">월드</text><text x="70" y="82">(Xw, Yw, Zw)</text><text x="275" y="61" font-weight="bold">카메라</text><text x="275" y="82">(X, Y, Z)</text><text x="480" y="61" font-weight="bold">정규화 이미지</text><text x="480" y="82">(x, y)</text><text x="685" y="61" font-weight="bold">픽셀</text><text x="685" y="82">(u, v)</text>
 <g stroke="#0073e6" stroke-width="2"><line x1="139" y1="65" x2="200" y2="65"/><line x1="344" y1="65" x2="405" y2="65"/><line x1="549" y1="65" x2="610" y2="65"/></g>
@@ -121,7 +116,7 @@ $$(u,v)\;\to\;\begin{bmatrix}u\\v\\1\end{bmatrix},\qquad \begin{bmatrix}a\\b\\c\
 <tr><td>정규화 이미지</td><td>광축이 지나는 점</td><td>없음 ($f=1$)</td><td>카메라 종류와 무관한 계산</td></tr>
 <tr><td>픽셀</td><td>이미지 왼쪽 위</td><td>px</td><td>실제 이미지 배열의 위치</td></tr>
 </table></div>
-<h3>축 방향은 라이브러리마다 다르다</h3>
+<h3>라이브러리별 축 방향</h3>
 <p>같은 카메라 좌표계라도 어느 쪽이 $+Y$, $+Z$인지는 약속입니다. 이 글은 OpenCV 방식을 씁니다. 이미지의 $v$가 아래로 커지므로 $Y$도 아래로 잡은 것입니다.</p>
 <div class="scroll"><table>
 <tr><th>약속</th><th>$+X$</th><th>$+Y$</th><th>$+Z$</th><th>카메라가 보는 방향</th></tr>
@@ -140,7 +135,7 @@ $$X_{c}=R\,X_{w}+t\qquad\Longleftrightarrow\qquad X_c=[R\mid t]\begin{bmatrix}X_
 <li><b>$[R\mid t]$</b> ($3\times4$): 둘을 옆으로 이어 붙인 것입니다.</li>
 </ul>
 <p>자유도는 회전 3개, 이동 3개로 <b>총 6개</b>입니다. $R$은 숫자가 9개지만 $R^\top R=I$, $\det R=1$이라는 제약 때문에 실제로 자유로운 것은 3개뿐입니다. 같은 이유로 역행렬이 $R^{-1}=R^\top$로 간단합니다.</p>
-<h3>$t$는 카메라의 위치가 아니다</h3>
+<h3>$t$와 카메라 위치</h3>
 <p>가장 흔한 오해입니다. $X_w=0$을 넣으면 $X_c=t$이므로, <b>$t$는 카메라에서 본 월드 원점의 위치</b>입니다. 카메라의 위치 $C$는 카메라 좌표가 $0$이 되는 월드 점이므로 이렇게 구합니다.</p>
 $$0=RC+t\quad\Rightarrow\quad C=-R^\top t$$
 <p>예를 들어 $R=I$, $t=(0,0,2)$이면 카메라는 $C=(0,0,-2)$에 있습니다. 카메라가 뒤로 2만큼 물러났으니, 카메라에서 보면 월드 원점이 앞쪽 2에 있는 것입니다.</p>
@@ -181,7 +176,7 @@ $$\text{FoV}_x=2\arctan\frac{W}{2f_x}$$
 </div>
 <figcaption>같은 위치에서 초점거리만 바꾼 렌더링 (폭 480px). $f$가 작을수록 넓게 보인다.</figcaption>
 </figure>
-<h3>이미지를 바꾸면 $K$도 바꿔야 한다</h3>
+<h3>Resize, crop과 $K$</h3>
 <div class="scroll"><table>
 <tr><th>조작</th><th>$f_x$</th><th>$c_x$</th><th>시야각</th></tr>
 <tr><td>가로를 $a$배로 resize</td><td>$a f_x$</td><td>$a c_x$ *</td><td>그대로</td></tr>
@@ -190,7 +185,7 @@ $$\text{FoV}_x=2\arctan\frac{W}{2f_x}$$
 </table></div>
 <p>* 픽셀 중심을 정수 좌표로 보는 약속이라면 엄밀히는 $a(c_x+0.5)-0.5$입니다. 세로 방향도 같습니다.</p>
 
-<h2 id="s7">7. 전체 과정을 숫자로</h2>
+<h2 id="s7">7. 투영 행렬과 계산 예제</h2>
 <p>지금까지의 조각을 이으면 pinhole 투영은 한 줄이 됩니다. $\lambda$는 카메라에서 본 깊이 $Z$입니다.</p>
 $$\lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K\,[R\mid t]\begin{bmatrix}X_w\\Y_w\\Z_w\\1\end{bmatrix}$$
 <p>$P=K[R\mid t]$를 투영 행렬($3\times4$)이라고 하고, 자유도는 내부 5개와 외부 6개를 더한 11개입니다.</p>
@@ -202,14 +197,14 @@ $$\lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K\,[R\mid t]\begin{bmatrix}X_w\\Y_w
 </ol>
 <p>답은 $(420,290)$입니다. $Z\le0$인 점은 카메라 뒤에 있으므로 먼저 걸러야 합니다. 식에 넣으면 숫자는 나오지만 의미가 없습니다.</p>
 
-<h2 id="s8">8. 거꾸로: 픽셀에서 ray로</h2>
+<h2 id="s8">8. 역투영 (unprojection)</h2>
 <p>픽셀 $(u,v)$만으로는 3D 점을 알 수 없고, <b>빛이 들어온 방향</b>만 알 수 있습니다.</p>
 $$d=K^{-1}\begin{bmatrix}u\\v\\1\end{bmatrix}=\begin{bmatrix}(u-c_x)/f_x\\(v-c_y)/f_y\\1\end{bmatrix}\qquad(s=0)$$
 <p>깊이 $Z$를 알면 점이 정해집니다. 이것을 unprojection 또는 back-projection이라고 하고, depth map을 point cloud로 바꿀 때 쓰는 식입니다.</p>
 $$X_c=Z\,d,\qquad X_w=R^\top(X_c-t)$$
 <p>위 예제를 되돌려 보면 $d=(0.2,0.1,1)$이고, $Z=5$를 곱해 $(1,0.5,5)$로 돌아옵니다.</p>
 <p>월드 좌표의 ray는 <b>출발점 $o=C=-R^\top t$, 방향 $R^\top d$</b>입니다. NeRF가 픽셀마다 쏘는 ray가 바로 이것입니다.</p>
-<div class="key">
+<div>
 <p><b>깊이의 두 가지 뜻.</b> z-depth는 광축 방향 거리 $Z$이고, ray distance는 카메라 중심에서 점까지의 실제 거리입니다. 둘은 $\text{distance}=Z\,\lVert d\rVert$로 이어집니다. 위 예제에서는 $Z=5$, 거리는 약 $5.12$입니다. 화면 중심에서는 같고 가장자리로 갈수록 벌어지므로, 섞어 쓰면 평평한 벽이 휘어 보입니다.</p>
 </div>
 
@@ -232,8 +227,8 @@ $$\begin{aligned}x_d&=x\,(1+k_1\rho^2+k_2\rho^4+k_3\rho^6)+2p_1xy+p_2(\rho^2+2x^
 <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Artemis_II_Rollout_%28NHQ202601170035%29.jpg/960px-Artemis_II_Rollout_%28NHQ202601170035%29.jpg" width="560" loading="lazy" alt="조립동 안의 로켓을 원형 fisheye 렌즈로 찍은 사진">
 <figcaption>원형 fisheye로 찍은 Artemis II 로켓. 건물의 곧은 철골이 가장자리로 갈수록 휘어 보이고, 중심을 지나는 로켓은 곧게 보인다. <span class="credit">사진: <a href="https://commons.wikimedia.org/wiki/File:Artemis_II_Rollout_(NHQ202601170035).jpg">NASA HQ Photo</a>, public domain</span></figcaption>
 </figure>
-<h3>왜 필요한가</h3>
-<p>Pinhole의 $r=f\tan\theta$는 $\theta$가 커지면 폭발합니다. $60^\circ$에서 $1.73f$, $80^\circ$에서 $5.67f$, $85^\circ$에서 $11.4f$이고 $90^\circ$에서는 무한대입니다. <b>아무리 큰 센서를 써도 pinhole로는 시야각 180°를 담을 수 없습니다.</b></p>
+<h3>필요한 이유</h3>
+<p>Pinhole의 $r=f\tan\theta$는 $\theta$가 커지면 급격히 커집니다. $60^\circ$에서 $1.73f$, $80^\circ$에서 $5.67f$, $85^\circ$에서 $11.4f$이고 $90^\circ$에서는 무한대입니다. <b>아무리 큰 센서를 써도 pinhole로는 시야각 180°를 담을 수 없습니다.</b></p>
 <p>Fisheye는 직선을 직선으로 유지하겠다는 목표를 버리고, 넓은 각도를 유한한 크기에 눌러 담도록 설계한 렌즈입니다. 그러니 fisheye의 휘어짐은 결함이 아니라 <b>의도한 투영 방식</b>입니다. 시야각은 보통 180° 안팎이고, 200°를 넘어 카메라 옆 뒤쪽까지 담는 제품도 있습니다.</p>
 <figure>
 <div class="row">
@@ -258,7 +253,7 @@ $$\begin{aligned}x_d&=x\,(1+k_1\rho^2+k_2\rho^4+k_3\rho^6)+2p_1xy+p_2(\rho^2+2x^
 <figcaption>$20^\circ$ 정도까지는 다섯 곡선이 거의 겹친다. 차이는 시야가 넓어질 때 생긴다.</figcaption>
 </figure>
 <p>$\theta$가 작으면 $\tan\theta\approx\sin\theta\approx\theta$이므로 모두 pinhole과 비슷합니다. 7절의 점 $(1,0.5,5)$는 $\theta\approx12.6^\circ$라서, equidistant로 투영해도 $(418.4,\,289.2)$로 pinhole의 $(420,290)$과 2픽셀도 차이 나지 않습니다.</p>
-<h3>가장자리는 얼마나 늘어나나</h3>
+<h3>가장자리의 확대율</h3>
 <p>작은 물체가 이미지에서 방사 방향과 접선 방향으로 각각 몇 배가 되는지 계산하면 왜 저렇게 보이는지 분명해집니다. 방사 방향은 $\frac{1}{f}\frac{dr}{d\theta}$, 접선 방향은 $\frac{r}{f\sin\theta}$입니다.</p>
 <div class="scroll"><table>
 <tr><th></th><th>방사 방향</th><th>접선 방향</th><th>$\theta=60^\circ$에서</th></tr>
@@ -301,7 +296,7 @@ $$u=f_x\frac{X}{\alpha d+(1-\alpha)Z}+c_x,\qquad v=f_y\frac{Y}{\alpha d+(1-\alph
 <tr><td>주 용도</td><td>일반 사진, 대부분의 비전 모델</td><td>자동차 서라운드 뷰, 로봇, VR, CCTV, 내시경</td></tr>
 </table></div>
 
-<h2 id="s11">11. 직접 만져보기</h2>
+<h2 id="s11">11. Pinhole / fisheye 비교 데모</h2>
 <p>한 변이 2인 정육면체를 투영합니다. 이미지는 640×480이고 주점은 $(320,240)$입니다. 카메라를 가까이 가져간 뒤 pinhole과 fisheye를 바꿔 보면 차이가 잘 보입니다.</p>
 <div class="demo" id="demo">
 <div class="mode"><label><input type="radio" name="m" value="p" checked> Pinhole</label><label><input type="radio" name="m" value="f"> Fisheye (equidistant)</label></div>
@@ -319,7 +314,7 @@ $$u=f_x\frac{X}{\alpha d+(1-\alpha)Z}+c_x,\qquad v=f_y\frac{Y}{\alpha d+(1-\alph
 </ul>
 
 <h2 id="s12">12. 캘리브레이션</h2>
-<p>$K$와 왜곡 계수를 실제 카메라에서 알아내는 과정입니다. 가장 널리 쓰는 것은 <b>체커보드</b>를 이용하는 Zhang의 방법입니다. 체커보드는 칸의 크기를 알고 있으므로, 모서리마다 "3D 좌표와 픽셀 좌표의 짝"을 공짜로 얻습니다.</p>
+<p>$K$와 왜곡 계수를 실제 카메라에서 알아내는 과정입니다. 가장 널리 쓰는 것은 <b>체커보드</b>를 이용하는 Zhang의 방법입니다. 체커보드는 칸의 크기를 알고 있으므로, 모서리마다 "3D 좌표와 픽셀 좌표의 짝"을 바로 얻습니다.</p>
 <ol>
 <li>체커보드를 여러 각도와 위치에서 찍습니다.</li>
 <li>모서리를 서브픽셀 정밀도로 찾습니다.</li>
@@ -391,7 +386,7 @@ out = cv2.remap(img, m1, m2, cv2.INTER_LINEAR)
 <li><b>펴지 않기:</b> 원본에 fisheye 모델을 그대로 적용합니다. 화질 손실이 없습니다.</li>
 </ul>
 
-<h2 id="s14">14. 카메라가 두 대일 때</h2>
+<h2 id="s14">14. 두 카메라의 기하 (epipolar geometry)</h2>
 <p>한 장에서 잃어버린 깊이는 다른 위치에서 한 장을 더 찍으면 되찾을 수 있습니다. 같은 점을 본 두 ray의 교점이 그 점의 3D 위치이고, 이것을 <b>삼각측량</b>(triangulation)이라고 합니다.</p>
 <figure>
 <img src="https://upload.wikimedia.org/wikipedia/commons/1/14/Epipolar_geometry.svg" width="520" loading="lazy" alt="두 카메라 중심과 3D 점이 만드는 epipolar 평면과 epipolar line">
@@ -401,7 +396,7 @@ out = cv2.remap(img, m1, m2, cv2.INTER_LINEAR)
 $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <p>$[t]_\times$는 외적을 행렬로 쓴 것이고, $E$는 essential matrix입니다. 기하학적으로는 $d_1$, $d_2$, $t$가 한 평면에 있다는 뜻입니다. Pinhole에서 픽셀 좌표로 바로 쓰면 fundamental matrix $F=K_2^{-\top}EK_1^{-1}$가 됩니다.</p>
 <p>Fisheye에서는 epipolar line이 곡선이 되어 $F$를 쓸 수 없지만, <b>ray로 바꾼 뒤의 $d_2^\top E\,d_1=0$은 그대로 성립합니다.</b> 픽셀보다 ray로 생각하는 것이 좋은 이유입니다.</p>
-<h3>더 이어지는 개념</h3>
+<h3>관련 개념</h3>
 <ul>
 <li><b>Stereo:</b> 나란한 두 카메라에서는 $Z=fB/\text{disparity}$입니다. $B$는 두 카메라 사이의 거리(baseline)입니다.</li>
 <li><b>PnP:</b> 3D 점과 픽셀의 짝을 알 때 카메라 자세 $[R\mid t]$를 구합니다.</li>
@@ -409,7 +404,7 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <li><b>스케일 모호성:</b> 사진만으로는 전체 크기를 알 수 없습니다. 장면과 이동을 함께 두 배로 키워도 사진이 똑같기 때문입니다. 실제 크기를 알려면 길이를 아는 물체나 baseline, IMU 같은 추가 정보가 필요합니다.</li>
 </ul>
 
-<h2 id="s15">15. 딥러닝에서 만나는 곳</h2>
+<h2 id="s15">15. 딥러닝에서의 사용</h2>
 <div class="scroll"><table>
 <tr><th>분야</th><th>카메라 모델이 쓰이는 방식</th></tr>
 <tr><td>NeRF</td><td>픽셀마다 ray $(o,\,R^\top d)$를 만들어 렌더링합니다. Ray만 바꾸면 되므로 fisheye로 확장하기 쉽습니다.</td></tr>
@@ -418,7 +413,7 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <tr><td>카메라 제어 영상 생성</td><td>카메라 정보를 픽셀별 ray로 바꿔 조건으로 넣습니다. Plücker 좌표 $(o\times d,\ d)$가 자주 쓰입니다.</td></tr>
 <tr><td>데이터 증강</td><td>Resize와 crop을 하면 $K$도 함께 바꿔야 합니다(6절). 좌우 반전은 자세와 3D 라벨까지 뒤집어야 합니다.</td></tr>
 </table></div>
-<h3>COLMAP에서 고르기</h3>
+<h3>COLMAP 카메라 모델 선택</h3>
 <div class="scroll"><table>
 <tr><th>상황</th><th>모델</th></tr>
 <tr><td>이미 undistort한 이미지</td><td><code>SIMPLE_PINHOLE</code>, <code>PINHOLE</code></td></tr>
@@ -427,7 +422,7 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <tr><td>Fisheye</td><td><code>OPENCV_FISHEYE</code>, <code>RADIAL_FISHEYE</code> 등</td></tr>
 </table></div>
 
-<h2 id="s16">16. 코드로 확인하기</h2>
+<h2 id="s16">16. NumPy 구현</h2>
 <p>NumPy만으로 투영과 역투영을 구현한 것입니다. 같은 파일을 <a href="camera_demo.py">camera_demo.py</a>로 받을 수 있습니다. 두 투영 함수의 결과는 <code>cv2.projectPoints</code>, <code>cv2.fisheye.projectPoints</code>와 일치하는 것을 확인했습니다.</p>
 <pre><code>import numpy as np
 
@@ -501,7 +496,7 @@ print("왕복 오차:", np.abs(unproject_pinhole(uv, depth, K, R, t) - X_w).max(
 <tr><td>Reprojection error</td><td>모델이 예측한 픽셀과 실제 관측 픽셀 사이의 거리</td></tr>
 <tr><td>Rectification</td><td>Epipolar line이 가로로 나란해지도록 두 이미지를 다시 투영하는 것</td></tr>
 </table></div>
-<h3>처음 공부한다면</h3>
+<h3>공부 순서</h3>
 <ol>
 <li>2, 5, 6, 8절을 이해하고 16절 코드를 보지 않고 다시 짜 봅니다.</li>
 <li>본인 스마트폰을 12절 방법으로 캘리브레이션하고, 6절의 mm 환산값과 비교합니다.</li>
@@ -518,7 +513,7 @@ print("왕복 오차:", np.abs(unproject_pinhole(uv, depth, K, R, t) - X_w).max(
 <li><a href="https://docs.opencv.org/4.x/db/d58/group__calib3d__fisheye.html">OpenCV fisheye 문서</a>, <a href="https://colmap.github.io/cameras.html">COLMAP 카메라 모델 문서</a></li>
 </ul>
 <p class="credit">출처 표시가 없는 그림은 이 글을 위해 직접 그리거나 렌더링한 것입니다.</p>
-</div>
+</main>
 <script>
 (function(){
 var box=document.getElementById('demo'),cv=box.querySelector('canvas'),g=cv.getContext('2d'),read=box.querySelector('.read');
