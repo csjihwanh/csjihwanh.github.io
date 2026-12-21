@@ -5,46 +5,96 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>chat</title>
+<title>빈 문서 1</title>
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#000;color:#eee;font:16px/1.5 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
-button,input,textarea{font:inherit;color:inherit;background:none;border:0}
+body{margin:0;background:#d9dce1;color:#111;font:13px/1.4 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid #888;outline-offset:-2px}
-main{flex:1;overflow-y:auto}
+[hidden]{display:none!important}
+#menu,#tools,#style,#foot{flex:none;display:flex;align-items:center;white-space:nowrap;overflow:hidden;user-select:none;-webkit-user-select:none}
+#menu{background:#fff;padding:0 10px;height:30px}
+#menu span{padding:5px 10px}
+#menu b{margin-left:auto;font-weight:400;color:#555;padding-left:12px}
+#tools{background:#f6f7f9;border-top:1px solid #e3e5e9;height:52px;padding:0 8px}
+#tools span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 9px;font-size:12px;color:#333}
+#tools svg{width:20px;height:20px;fill:none;stroke:#3d5a80;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+#tools i,#style i{flex:none;width:1px;height:26px;background:#d3d6dc;margin:0 6px}
+#style{background:#f6f7f9;border-top:1px solid #e3e5e9;border-bottom:1px solid #c5c9d0;height:34px;padding:0 10px;gap:5px}
+#style>*{flex:none}
+#style .f{background:#fff;border:1px solid #c5c9d0;height:23px;padding:2px 22px 0 7px;position:relative;min-width:62px}
+#style .f::after{content:"";position:absolute;right:7px;top:9px;border:4px solid transparent;border-top-color:#666}
+#style .g{padding:0 7px;font-size:15px}
+#style svg{width:26px;height:16px;stroke:#444;stroke-width:1.5;padding:0 5px;flex:none}
+#style .on{background:#d5e3f5}
+main{flex:1;overflow:auto;padding:0 16px 28px}
+#ruler{position:sticky;top:0;z-index:1;width:794px;max-width:100%;height:20px;margin:0 auto 12px;background:#fff;border:1px solid #c5c9d0;border-top:0;overflow:hidden;font-size:10px;line-height:18px;color:#666;user-select:none;-webkit-user-select:none}
+#ruler span{position:absolute;transform:translateX(-50%)}
+#ruler::before{content:"";position:absolute;inset:7px 0;background:repeating-linear-gradient(90deg,#b5b9c0 0 1px,transparent 1px 18.9px)}
+#ruler span{background:#fff;padding:0 2px}
+#page{width:794px;max-width:100%;min-height:1123px;margin:0 auto;background:#fff;border:1px solid #b9bdc5;box-shadow:2px 2px 5px #0002;padding:96px 113px;cursor:text;position:relative;font:15px/1.6 "함초롬바탕","HCR Batang","바탕",Batang,"Nanum Myeongjo",AppleMyungjo,serif}
+#page::before,#page::after{content:"";position:absolute;width:18px;height:18px;border:solid #b5b9c0;top:76px}
+#page::before{left:93px;border-width:0 1px 1px 0}
+#page::after{right:93px;border-width:0 0 1px 1px}
 #log{list-style:none;margin:0;padding:0}
-#log li{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-bottom:1px solid #2a2a2a}
-.who{flex:none;color:#999}
-.me .who{color:#fff;font-weight:600}
-.wait{opacity:.5}
-.txt{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+#log li{white-space:pre-wrap;overflow-wrap:anywhere}
+.who::after{content:": "}
+.me .who{font-weight:700}
+.wait{opacity:.45}
 .txt a{color:inherit}
-time{flex:none;color:#888;font-size:13px}
-#note{color:#999;padding:10px 16px}
-#note{margin:0}
-#gate{border:0;border-bottom:1px solid #444}
-#pw{flex:1;height:50px;padding:0 16px;font-size:16px}
-#enter{padding:0 18px}
-#enter:disabled{color:#777}
-#err{margin:0;padding:8px 16px;color:#ff9d8a}
-#err:empty,[hidden]{display:none!important}
-form{display:flex;border-top:1px solid #444}
-#msg{flex:1;height:50px;max-height:140px;resize:none;padding:13px 16px;font-size:16px}
-#send{padding:0 18px;min-height:50px}
-#send:disabled{color:#777;cursor:default}
+#log time{display:none}
+#note{margin:0;color:#777}
+#form{display:flex;align-items:flex-end;scroll-margin:60px}
+#msg{flex:1;display:block;border:0;outline:0;background:none;padding:0;margin:0;resize:none;overflow:hidden;height:24px;line-height:1.6;caret-color:#000}
+#send{border:1px solid #c5c9d0;background:#f6f7f9;border-radius:3px;font:13px/1 "Apple SD Gothic Neo",sans-serif;min-height:36px;padding:0 14px;margin-left:8px}
+#send:disabled{color:#767676;cursor:default}
+@media(hover:hover){#send{position:absolute;visibility:hidden}}
+#gate{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2;width:min(330px,calc(100% - 32px));background:#f6f7f9;border:1px solid #8f959e;box-shadow:0 6px 24px #0004;font:13px/1.4 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:default}
+#gate b{display:block;background:#fff;border-bottom:1px solid #d3d6dc;padding:8px 12px;font-weight:600}
+#gate div{display:flex;gap:8px;padding:16px 12px}
+#gate label{padding:0 12px;display:block;margin:12px 0 -8px}
+#pw{flex:1;height:36px;border:1px solid #a9aeb7;background:#fff;padding:0 8px;font-size:16px;border-radius:0}
+#enter{height:36px;padding:0 16px;border:1px solid #a9aeb7;background:#fff;border-radius:3px}
+#pw:focus-visible,#enter:focus-visible,#send:focus-visible{outline:2px solid #2f6db5;outline-offset:0}
+#err{flex:none;margin:0;padding:6px 12px;background:#fff4e5;border-top:1px solid #e5c48f;color:#7a3b00}
+#err:empty{display:none}
+#foot{background:#f6f7f9;border-top:1px solid #c5c9d0;height:26px;padding:0 10px;color:#444;font-size:12px}
+#foot span{padding:0 10px;border-right:1px solid #d3d6dc}
+#foot span:last-child{margin-left:auto;border:0}
+@media(max-width:700px){#ruler{display:none}main{padding:10px 8px 20px}#page{padding:44px 24px;min-height:calc((100vw - 16px)*1.414)}#page::before,#page::after{top:24px}#page::before{left:4px}#page::after{right:4px}#menu span{padding:5px 8px}}
+@media(hover:none){#page,#msg{font-size:16px}#msg{height:26px}}
+@media(max-height:480px){#tools,#style{display:none}}
 </style>
 </head>
 <body>
+<div id="menu" aria-hidden="true"><span>파일</span><span>편집</span><span>보기</span><span>입력</span><span>서식</span><span>쪽</span><span>도구</span><b>빈 문서 1</b></div>
+<div id="tools" aria-hidden="true">
+<span><svg viewBox="0 0 20 20"><path d="M5 2h7l4 4v12H5zM12 2v4h4"/></svg>새 문서</span>
+<span><svg viewBox="0 0 20 20"><path d="M2 5h6l2 2h8v10H2z"/></svg>열기</span>
+<span><svg viewBox="0 0 20 20"><path d="M3 3h12l2 2v12H3zM6 3v5h7V3M6 17v-5h8v5"/></svg>저장</span>
+<span><svg viewBox="0 0 20 20"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z"/></svg>인쇄</span><i></i>
+<span><svg viewBox="0 0 20 20"><path d="M7 3v10m6-10v10M7 13l6-10M7 3l6 10M4 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg>오려두기</span>
+<span><svg viewBox="0 0 20 20"><path d="M3 3h9v11H3zM8 14v4h9V7h-5"/></svg>복사</span>
+<span><svg viewBox="0 0 20 20"><path d="M3 4h12v14H3zM6 2h6v4H6z"/></svg>붙이기</span><i></i>
+<span><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 8h16M2 12.500h16M7.500 3v14M13 3v14"/></svg>표</span>
+<span><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 14l5-5 4 4 3-3 4 4M13 6.500h.1"/></svg>그림</span>
+<span><svg viewBox="0 0 20 20"><path d="M3 17V3M3 17h15M7 14V9M11 14V5M15 14v-3"/></svg>차트</span>
+</div>
+<div id="style" aria-hidden="true"><span class="f">바탕글</span><span class="f" style="min-width:110px">바탕</span><span class="f">10.0 pt</span><i></i><span class="g"><b>가</b></span><span class="g"><em>가</em></span><span class="g"><u>가</u></span><i></i>
+<svg class="on" viewBox="0 0 16 14"><path d="M1 2h14M1 7h14M1 12h14"/></svg><svg viewBox="0 0 16 14"><path d="M1 2h14M1 7h8M1 12h11"/></svg><svg viewBox="0 0 16 14"><path d="M1 2h14M4 7h8M2 12h12"/></svg><svg viewBox="0 0 16 14"><path d="M1 2h14M7 7h8M4 12h11"/></svg><i></i><span class="f">160 %</span></div>
 <main id="scroll">
-<form id="gate"><input id="pw" type="password" autocomplete="off" autofocus aria-label="비밀번호" placeholder="비밀번호"><button id="enter">입장</button></form>
+<div id="ruler" aria-hidden="true"></div>
+<div id="page">
+<form id="gate"><b>문서 암호</b><label for="pw">이 문서를 열려면 암호를 입력하세요.</label><div><input id="pw" type="password" autocomplete="off" autofocus><button id="enter">확인</button></div></form>
 <p id="note" role="status" hidden>연결 중</p>
 <ol id="log" aria-live="polite"></ol>
+<form id="form" hidden><textarea id="msg" rows="1" maxlength="800" aria-label="메시지" enterkeyhint="send" spellcheck="false"></textarea><button id="send" disabled>입력</button></form>
+</div>
 </main>
 <p id="err" role="alert"></p>
-<form id="form" hidden><textarea id="msg" rows="1" maxlength="800" aria-label="메시지"></textarea><button id="send" disabled>보내기</button></form>
+<div id="foot" aria-hidden="true"><span id="pg">1/1쪽</span><span>1단</span><span id="ln">1줄</span><span id="cnt">0글자</span><span>삽입</span><span>100%</span></div>
 <script src="mqtt-5.10.1.min.js"></script>
 <script>
 // 비밀번호에서 방 주소와 암호화 열쇠를 만든다. 비밀번호 자체는 어디에도 보내지 않는다.
@@ -91,11 +141,19 @@ const A=['졸린','용감한','느긋한','수줍은','배고픈','신난','조�
 const B=['수달','고래','너구리','펭귄','여우','거북이','다람쥐','부엉이','판다','고슴도치','토끼','오리','두더지','사슴','물개','참새','하마','코알라','문어','늑대'];
 const nameOf=u=>{let h=2166136261;for(const c of u)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h=(h^h>>>15)>>>0;return A[h%20]+' '+B[Math.floor(h/20)%20]};
 
+const toCaret=()=>$('form').scrollIntoView({block:'nearest'});
+const foot=()=>{
+  const p=$('page'),lh=parseFloat(getComputedStyle(p).lineHeight)||24,n=Math.max(1,Math.ceil(p.offsetHeight/1140));
+  $('pg').textContent=n+'/'+n+'쪽';$('ln').textContent=Math.max(1,Math.round(($('log').offsetHeight+msg.offsetHeight)/lh))+'줄';
+  $('cnt').textContent=[...byId.values()].reduce((a,x)=>a+x.t.length,msg.value.length).toLocaleString()+'글자';
+};
+for(let k=1;k<21;k++){const e=document.createElement('span');e.textContent=k;e.style.left=k*37.8+'px';$('ruler').append(e)}
+$('page').onclick=e=>{if(!$('form').hidden&&!e.target.closest('a,button')&&!String(getSelection()))msg.focus()};
 let list=[];                    // 시간순 {i,u,t,a,li,wait}
 const byId=new Map();
 function add(m,wait){
   if(byId.has(m.i)||typeof m.i!=='string'||typeof m.u!=='string'||typeof m.t!=='string'||!Number.isFinite(m.a)||m.a<Date.now()-KEEP*1000)return;
-  const stick=m.u===me||box.scrollHeight-box.scrollTop-box.clientHeight<90;
+  const stick=m.u===me||$('form').getBoundingClientRect().top<box.getBoundingClientRect().bottom+90;
   const li=document.createElement('li'),who=document.createElement('span'),txt=document.createElement('span'),tm=document.createElement('time');
   who.className='who';txt.className='txt';who.textContent=nameOf(m.u);
   if(m.u===me)li.classList.add('me');if(wait)li.classList.add('wait');
@@ -103,14 +161,14 @@ function add(m,wait){
     if(part.startsWith('https://')){const a=document.createElement('a');a.href=part;a.textContent=part;a.target='_blank';a.rel='noopener noreferrer';txt.append(a)}
     else txt.append(part);
   }
-  tm.textContent=new Date(m.a).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  li.title=new Date(m.a).toLocaleString('ko-KR');tm.textContent=new Date(m.a).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
   li.append(who,txt,tm);
   const x={i:m.i,u:m.u,t:m.t,a:m.a,li,wait};
   const n=list.findIndex(y=>y.a>x.a||(y.a===x.a&&y.i>x.i));
   $('log').insertBefore(li,n<0?null:list[n].li);
   if(n<0)list.push(x);else list.splice(n,0,x);
   byId.set(x.i,x);$('note').hidden=true;
-  if(stick)box.scrollTop=box.scrollHeight;
+  foot();if(stick)toCaret();
 }
 const recent=()=>{ // 서버에 올릴 최근 묶음
   const out=[];let size=0;
@@ -164,7 +222,7 @@ addEventListener('online',redo);
 status();
 setInterval(()=>{if(list.some(x=>x.wait))links.forEach(s=>s.push())},5000);
 
-const grow=()=>{msg.style.height='50px';msg.style.height=Math.min(msg.scrollHeight,140)+'px';$('send').disabled=!msg.value.trim()};
+const grow=()=>{msg.style.height='0';msg.style.height=msg.scrollHeight+'px';foot();if(document.activeElement===msg)toCaret();$('send').disabled=!msg.value.trim()};
 msg.oninput=grow;
 msg.onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&matchMedia('(hover:hover)').matches){e.preventDefault();$('form').requestSubmit()}
