@@ -26,18 +26,20 @@ button{cursor:pointer}
 #style>*{flex:none}
 #style .f{background:#fff;border:1px solid #c5c9d0;height:23px;padding:2px 22px 0 7px;position:relative;min-width:62px}
 #style .f::after{content:"";position:absolute;right:7px;top:9px;border:4px solid transparent;border-top-color:#666}
+#size{appearance:none;-webkit-appearance:none;font:inherit;border:0;background:none;position:absolute;inset:0;width:100%;padding:0 22px 0 7px;cursor:pointer}
+#size:focus-visible{outline:2px solid #2f6db5}
 #style .g{padding:0 7px;font-size:15px}
 #style svg{width:26px;height:16px;stroke:#444;stroke-width:1.5;padding:0 5px;flex:none}
 #style .on{background:#d5e3f5}
 main{flex:1;overflow:auto;padding:0 16px 28px}
-#ruler{position:sticky;top:0;z-index:1;width:794px;max-width:100%;height:20px;margin:0 auto 12px;background:#fff;border:1px solid #c5c9d0;border-top:0;overflow:hidden;font-size:10px;line-height:18px;color:#666;user-select:none;-webkit-user-select:none}
+#ruler{position:sticky;top:0;z-index:1;width:980px;max-width:100%;height:20px;margin:0 auto 12px;background:#fff;border:1px solid #c5c9d0;border-top:0;overflow:hidden;font-size:10px;line-height:18px;color:#666;user-select:none;-webkit-user-select:none}
 #ruler span{position:absolute;transform:translateX(-50%)}
 #ruler::before{content:"";position:absolute;inset:7px 0;background:repeating-linear-gradient(90deg,#b5b9c0 0 1px,transparent 1px 18.9px)}
 #ruler span{background:#fff;padding:0 2px}
-#page{width:794px;max-width:100%;min-height:1123px;margin:0 auto;background:#fff;border:1px solid #b9bdc5;box-shadow:2px 2px 5px #0002;padding:96px 113px;cursor:text;position:relative;font:15px/1.6 "함초롬바탕","HCR Batang","바탕",Batang,"Nanum Myeongjo",AppleMyungjo,serif}
-#page::before,#page::after{content:"";position:absolute;width:18px;height:18px;border:solid #b5b9c0;top:76px}
-#page::before{left:93px;border-width:0 1px 1px 0}
-#page::after{right:93px;border-width:0 0 1px 1px}
+#page{--pt:10;--px:1.5px;width:980px;max-width:100%;min-height:1386px;margin:0 auto;background:#fff;border:1px solid #b9bdc5;box-shadow:2px 2px 5px #0002;padding:88px 84px;cursor:text;position:relative;font:calc(var(--pt)*var(--px))/1.6 "함초롬바탕","HCR Batang","바탕",Batang,"Nanum Myeongjo",AppleMyungjo,serif}
+#page::before,#page::after{content:"";position:absolute;width:18px;height:18px;border:solid #b5b9c0;top:68px}
+#page::before{left:64px;border-width:0 1px 1px 0}
+#page::after{right:64px;border-width:0 0 1px 1px}
 #log{list-style:none;margin:0;padding:0}
 #log li{white-space:pre-wrap;overflow-wrap:anywhere}
 .who::after{content:": "}
@@ -47,7 +49,7 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 #log time{display:none}
 #note{margin:0;color:#777}
 #form{display:flex;align-items:flex-end;scroll-margin:60px}
-#msg{flex:1;display:block;border:0;outline:0;background:none;padding:0;margin:0;resize:none;overflow:hidden;height:24px;line-height:1.6;caret-color:#000}
+#msg{flex:1;display:block;border:0;outline:0;background:none;padding:0;margin:0;resize:none;overflow:hidden;height:1.6em;line-height:1.6;caret-color:#000}
 #send{border:1px solid #c5c9d0;background:#f6f7f9;border-radius:3px;font:13px/1 "Apple SD Gothic Neo",sans-serif;min-height:36px;padding:0 14px;margin-left:8px}
 #send:disabled{color:#767676;cursor:default}
 @media(hover:hover){#send{position:absolute;visibility:hidden}}
@@ -64,7 +66,7 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 #foot span{padding:0 10px;border-right:1px solid #d3d6dc}
 #foot span:last-child{margin-left:auto;border:0}
 @media(max-width:700px){#ruler{display:none}main{padding:10px 8px 20px}#page{padding:44px 24px;min-height:calc((100vw - 16px)*1.414)}#page::before,#page::after{top:24px}#page::before{left:4px}#page::after{right:4px}#menu span{padding:5px 8px}}
-@media(hover:none){#page,#msg{font-size:16px}#msg{height:26px}}
+@media(hover:none){#page{--px:1.6px}#msg{font-size:max(16px,1em)}}
 @media(max-height:480px){#tools,#style{display:none}}
 </style>
 </head>
@@ -82,8 +84,8 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 <span><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 14l5-5 4 4 3-3 4 4M13 6.500h.1"/></svg>그림</span>
 <span><svg viewBox="0 0 20 20"><path d="M3 17V3M3 17h15M7 14V9M11 14V5M15 14v-3"/></svg>차트</span>
 </div>
-<div id="style" aria-hidden="true"><span class="f">바탕글</span><span class="f" style="min-width:110px">바탕</span><span class="f">10.0 pt</span><i></i><span class="g"><b>가</b></span><span class="g"><em>가</em></span><span class="g"><u>가</u></span><i></i>
-<svg class="on" viewBox="0 0 16 14"><path d="M1 2h14M1 7h14M1 12h14"/></svg><svg viewBox="0 0 16 14"><path d="M1 2h14M1 7h8M1 12h11"/></svg><svg viewBox="0 0 16 14"><path d="M1 2h14M4 7h8M2 12h12"/></svg><svg viewBox="0 0 16 14"><path d="M1 2h14M7 7h8M4 12h11"/></svg><i></i><span class="f">160 %</span></div>
+<div id="style"><span aria-hidden="true" class="f">바탕글</span><span aria-hidden="true" class="f" style="min-width:110px">바탕</span><label class="f" style="width:78px"><select id="size" aria-label="글자 크기"></select></label><i></i><span aria-hidden="true" class="g"><b>가</b></span><span aria-hidden="true" class="g"><em>가</em></span><span aria-hidden="true" class="g"><u>가</u></span><i></i>
+<svg aria-hidden="true" class="on" viewBox="0 0 16 14"><path d="M1 2h14M1 7h14M1 12h14"/></svg><svg aria-hidden="true" viewBox="0 0 16 14"><path d="M1 2h14M1 7h8M1 12h11"/></svg><svg aria-hidden="true" viewBox="0 0 16 14"><path d="M1 2h14M4 7h8M2 12h12"/></svg><svg aria-hidden="true" viewBox="0 0 16 14"><path d="M1 2h14M7 7h8M4 12h11"/></svg><i></i><span aria-hidden="true" class="f">160 %</span></div>
 <main id="scroll">
 <div id="ruler" aria-hidden="true"></div>
 <div id="page">
@@ -143,11 +145,11 @@ const nameOf=u=>{let h=2166136261;for(const c of u)h=Math.imul(h^c.charCodeAt(0)
 
 const toCaret=()=>$('form').scrollIntoView({block:'nearest'});
 const foot=()=>{
-  const p=$('page'),lh=parseFloat(getComputedStyle(p).lineHeight)||24,n=Math.max(1,Math.ceil(p.offsetHeight/1140));
+  const p=$('page'),lh=parseFloat(getComputedStyle(p).lineHeight)||24,n=Math.max(1,Math.ceil(p.offsetHeight/1400));
   $('pg').textContent=n+'/'+n+'쪽';$('ln').textContent=Math.max(1,Math.round(($('log').offsetHeight+msg.offsetHeight)/lh))+'줄';
   $('cnt').textContent=[...byId.values()].reduce((a,x)=>a+x.t.length,msg.value.length).toLocaleString()+'글자';
 };
-for(let k=1;k<21;k++){const e=document.createElement('span');e.textContent=k;e.style.left=k*37.8+'px';$('ruler').append(e)}
+for(let k=1;k<26;k++){const e=document.createElement('span');e.textContent=k;e.style.left=k*37.8+'px';$('ruler').append(e)}
 $('page').onclick=e=>{if(!$('form').hidden&&!e.target.closest('a,button')&&!String(getSelection()))msg.focus()};
 let list=[];                    // 시간순 {i,u,t,a,li,wait}
 const byId=new Map();
@@ -235,7 +237,12 @@ $('form').onsubmit=e=>{
   links.forEach(s=>s.push());msg.focus();
 };
 addEventListener('beforeunload',e=>{if(list.some(x=>x.wait))e.preventDefault()});
-grow();
+const size=$('size');
+size.innerHTML=[8,9,10,11,12,13,14,16,18,20,24,28,32].map(n=>`<option value="${n}">${n}.0 pt</option>`).join('');
+const setSize=n=>{size.value=n;if(!size.value)size.value=10;$('page').style.setProperty('--pt',size.value);grow();toCaret()};
+size.onchange=()=>{setSize(size.value);try{localStorage.setItem('chat-size',size.value)}catch{}msg.focus()};
+let keep;try{keep=localStorage.getItem('chat-size')}catch{}
+setSize(keep||10);
 })().catch(()=>{document.getElementById('err').textContent='이 브라우저에서는 열 수 없습니다.'});
 </script>
 </body>
