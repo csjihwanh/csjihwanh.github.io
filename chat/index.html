@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>chat</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:#eee;font:16px/1.5 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,textarea{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #888;outline-offset:-2px}
+main{flex:1;overflow-y:auto}
+#log{list-style:none;margin:0;padding:0}
+#log li{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-bottom:1px solid #2a2a2a}
+.who{flex:none;color:#999}
+.me .who{color:#fff;font-weight:600}
+.txt{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.txt a{color:inherit}
+time{flex:none;color:#888;font-size:13px}
+#note{color:#999;padding:10px 16px}
+#note button{text-decoration:underline;padding:10px 0;color:#eee}
+#err{margin:0;padding:8px 16px;color:#ff9d8a}
+#err:empty,[hidden]{display:none!important}
+form{display:flex;border-top:1px solid #444}
+#msg{flex:1;height:50px;max-height:140px;resize:none;padding:13px 16px;font-size:16px}
+#send{padding:0 18px;min-height:50px}
+#send:disabled{color:#777;cursor:default}
+</style>
+</head>
+<body>
+<main id="scroll">
+<div id="note"><span id="state" role="status">연결 중</span><br><button id="copy" type="button">링크 복사</button></div>
+<ol id="log" aria-live="polite"></ol>
+</main>
+<p id="err" role="alert"></p>
+<form id="form"><textarea id="msg" rows="1" maxlength="800" aria-label="메시지"></textarea><button id="send" disabled>보내기</button></form>
+<script>
+// 주소의 # 뒤 값이 방 열쇠다. 브라우저는 # 뒤를 서버로 보내지 않는다.
+// 메시지는 이 열쇠로 암호화해 ntfy.sh로 중계하고, ntfy.sh는 약 12시간 보관한다.
+(async()=>{
+const RELAY='https://ntfy.sh';
+const $=i=>document.getElementById(i),box=$('scroll'),msg=$('msg');
+const fail=t=>{$('err').textContent=t};
+if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){location.replace('https:'+location.href.slice(5));return}
+
+const rand=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>'abcdefghijkmnpqrstuvwxyz23456789'[b&31]).join('');
+if(location.hash.length<2)history.replaceState(null,'','#'+rand(12));
+addEventListener('hashchange',()=>location.reload());
+let me;try{me=localStorage.getItem('chat-id')}catch{}
+if(!me){me=rand(16);try{localStorage.setItem('chat-id',me)}catch{}}
+
+const enc=new TextEncoder(),dec=new TextDecoder();
+const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('csjihwanh-chat-v1'),iterations:200000},
+  await crypto.subtle.importKey('raw',enc.encode(location.hash.slice(1)),'PBKDF2',false,['deriveBits']),384));
+const topic='c'+[...bits.slice(0,16)].map(b=>b.toString(16).padStart(2,'0')).join('');
+const key=await crypto.subtle.importKey('raw',bits.slice(16),'AES-GCM',false,['encrypt','decrypt']);
+const seal=async o=>{
+  const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(o))));
+  return btoa(String.fromCharCode(...iv,...c));
+};
+const open=async s=>{
+  const b=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))));
+};
+
+const A=['졸린','용감한','느긋한','수줍은','배고픈','신난','조용한','엉뚱한','빠른','둥근','씩씩한','차분한','반짝이는','게으른','똑똑한','포근한','심심한','날쌘','다정한','고요한'];
+const B=['수달','고래','너구리','펭귄','여우','거북이','다람쥐','부엉이','판다','고슴도치','토끼','오리','두더지','사슴','물개','참새','하마','코알라','문어','늑대'];
+const nameOf=u=>{let h=2166136261;for(const c of u)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h=(h^h>>>15)>>>0;return A[h%20]+' '+B[Math.floor(h/20)%20]};
+
+const seen=new Set();let last=null,queue=Promise.resolve();
+function add(ev){queue=queue.then(async()=>{
+  if(ev.event!=='message'||seen.has(ev.id))return;
+  seen.add(ev.id);last=ev.id;
+  let m;try{m=await open(ev.message)}catch{return}
+  if(typeof m?.t!=='string'||typeof m.u!=='string')return;
+  const stick=m.u===me||box.scrollHeight-box.scrollTop-box.clientHeight<90;
+  const li=document.createElement('li'),who=document.createElement('span'),txt=document.createElement('span'),tm=document.createElement('time');
+  who.className='who';txt.className='txt';who.textContent=nameOf(m.u);if(m.u===me)li.className='me';
+  for(const part of m.t.split(/(https:\/\/[^\s<>"']+)/)){
+    if(part.startsWith('https://')){const a=document.createElement('a');a.href=part;a.textContent=part;a.target='_blank';a.rel='noopener noreferrer';txt.append(a)}
+    else txt.append(part);
+  }
+  tm.textContent=new Date(ev.time*1000).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  li.append(who,txt,tm);$('log').append(li);$('note').hidden=true;
+  if(stick)box.scrollTop=box.scrollHeight;
+}).catch(()=>{})}
+
+let wait=3000,down=0;
+function connect(){
+  const es=new EventSource(`${RELAY}/${topic}/sse?since=${last||'all'}`);
+  const up=()=>{wait=3000;clearTimeout(down);down=0;$('state').textContent='이 주소를 상대에게 보내세요';if($('err').dataset.net){fail('');delete $('err').dataset.net}};
+  es.onopen=up;
+  es.onmessage=e=>{try{add(JSON.parse(e.data))}catch{}};
+  es.onerror=()=>{
+    es.close();setTimeout(connect,wait);wait=Math.min(wait*2,30000);
+    down||=setTimeout(()=>{$('err').dataset.net=1;fail('연결이 끊겼습니다. 다시 연결하는 중입니다.')},5000);
+  };
+}
+connect();
+
+let busy=false;
+const grow=()=>{msg.style.height='50px';msg.style.height=Math.min(msg.scrollHeight,140)+'px';$('send').disabled=busy||!msg.value.trim()};
+msg.oninput=grow;
+msg.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&matchMedia('(hover:hover)').matches){e.preventDefault();$('form').requestSubmit()}
+};
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const t=msg.value.trim();if(!t||busy)return;
+  busy=true;fail('');msg.value='';grow();
+  try{
+    const r=await fetch(`${RELAY}/${topic}?firebase=no`,{method:'POST',body:await seal({u:me,t})});
+    if(!r.ok)throw r.status;
+    add(await r.json());
+  }catch(x){
+    msg.value=msg.value?t+'\n'+msg.value:t;
+    fail(x===429?'중계 서버의 전송 한도에 걸렸습니다. 잠시 후 다시 보내세요.':'보내지 못했습니다. 다시 보내세요.');
+  }
+  busy=false;grow();msg.focus();
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('copy').textContent='복사됨'}catch{fail('주소창의 주소를 직접 복사하세요.')}};
+grow();
+})().catch(()=>{document.getElementById('state').textContent='이 브라우저에서는 열 수 없습니다.'});
+</script>
+</body>
+</html>
