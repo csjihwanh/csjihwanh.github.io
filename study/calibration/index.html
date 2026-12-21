@@ -40,11 +40,11 @@
 <tr><th>파라미터</th><th>기호</th><th>내용</th></tr>
 <tr><td>Intrinsic</td><td>$f_x,f_y,c_x,c_y$</td><td>방향을 픽셀로 바꾸는 배율과 원점</td></tr>
 <tr><td>왜곡 계수</td><td>$k_1,k_2,p_1,p_2,k_3$ 등</td><td>렌즈가 pinhole에서 벗어나는 정도</td></tr>
-<tr><td>Extrinsic</td><td>$R,t$</td><td>카메라의 자세 또는 카메라 사이의 상대 자세</td></tr>
+<tr><td>Extrinsic</td><td>$R,t$</td><td>카메라의 pose 또는 카메라 사이의 relative pose</td></tr>
 </table></div>
 <p>Intrinsic과 왜곡 계수는 카메라의 성질이므로 한 번 구하면 줌, 초점, 해상도 설정을 바꾸지 않는 한 계속 사용한다. Extrinsic은 이미지마다 다르다.</p>
 <h3>필요한 이유</h3>
-<p>$K$를 알아야 픽셀을 ray로 바꿀 수 있다. 길이 측정, triangulation, 자세 추정, 이미지 정합의 정확도는 $K$와 왜곡 계수의 정확도로 제한된다.</p>
+<p>$K$를 알아야 픽셀을 ray로 바꿀 수 있다. 길이 측정, triangulation, pose 추정, 이미지 alignment의 정확도는 $K$와 왜곡 계수의 정확도로 제한된다.</p>
 
 <h2 id="s2">2. 방법의 종류</h2>
 <div class="scroll"><table>
@@ -80,7 +80,7 @@ $$p_1^\top\tilde X-u\,p_3^\top\tilde X=0,\qquad p_2^\top\tilde X-v\,p_3^\top\til
 </ul>
 
 <h2 id="s5">5. Zhang의 방법</h2>
-<p>평면 타깃을 여러 자세에서 찍은 이미지로 $K$를 구하는 방법이다. 정밀한 3D 구조물 대신 인쇄한 평면을 사용하므로 표준적인 방법이 되었다.</p>
+<p>평면 타깃을 여러 pose에서 찍은 이미지로 $K$를 구하는 방법이다. 정밀한 3D 구조물 대신 인쇄한 평면을 사용하므로 표준적인 방법이 되었다.</p>
 <h3>Homography</h3>
 <p>타깃 평면을 $Z=0$으로 두면 $R$의 세 번째 열이 사라진다. 평면 좌표 $(X,Y)$와 픽셀의 관계는 $3\times3$ 행렬 $H$이다.</p>
 $$\lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K\begin{bmatrix}r_1&r_2&t\end{bmatrix}\begin{bmatrix}X\\Y\\1\end{bmatrix},\qquad H=\begin{bmatrix}h_1&h_2&h_3\end{bmatrix}\sim K\begin{bmatrix}r_1&r_2&t\end{bmatrix}$$
@@ -93,7 +93,7 @@ $$h_1^\top B\,h_2=0,\qquad h_1^\top B\,h_1=h_2^\top B\,h_2,\qquad B=K^{-\top}K^{
 $$r_1=\lambda K^{-1}h_1,\quad r_2=\lambda K^{-1}h_2,\quad r_3=r_1\times r_2,\quad t=\lambda K^{-1}h_3,\qquad\lambda=\frac{1}{\lVert K^{-1}h_1\rVert}$$
 <p>노이즈 때문에 $R$이 정확한 회전 행렬이 아니므로 SVD로 직교화한다.</p>
 <h3>평행한 평면</h3>
-<p>자세가 다르더라도 타깃 평면이 서로 평행하면 새로운 제약이 생기지 않는다. 타깃을 이미지 평면과 평행하게 두고 이동하거나 광축 방향으로 회전한 이미지는 $K$를 결정하지 못한다. 타깃을 기울여야 한다.</p>
+<p>Pose가 다르더라도 타깃 평면이 서로 평행하면 새로운 제약이 생기지 않는다. 타깃을 이미지 평면과 평행하게 두고 이동하거나 광축 방향으로 회전한 이미지는 $K$를 결정하지 못한다. 타깃을 기울여야 한다.</p>
 
 <h2 id="s6">6. 비선형 최적화</h2>
 <p>선형 해를 초기값으로 하여 왜곡 계수를 포함한 모든 파라미터를 함께 최적화한다. $i$는 이미지, $j$는 타깃의 점이다.</p>
@@ -115,7 +115,7 @@ $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i
 <li>타깃을 여러 방향으로 30~45° 기울인다.</li>
 <li>검출한 점이 이미지의 가장자리와 모서리를 포함하도록 한다.</li>
 <li>거리를 바꾼다. 타깃이 이미지의 절반 이상을 차지하는 이미지를 포함한다.</li>
-<li>10~30장을 사용한다. 비슷한 자세를 여러 장 추가하는 것은 효과가 작다.</li>
+<li>10~30장을 사용한다. 비슷한 pose를 여러 장 추가하는 것은 효과가 작다.</li>
 <li>초점과 줌을 고정한다. 자동 초점과 손떨림 보정은 이미지마다 $K$를 바꾼다.</li>
 <li>노출 시간을 짧게 하여 움직임에 의한 흐림을 막는다. Rolling shutter 카메라는 정지한 상태에서 찍는다.</li>
 <li>실제로 사용할 해상도와 설정으로 찍는다.</li>
@@ -138,8 +138,8 @@ $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i
 <p>RMS는 세 조건에서 같다. 정면 보드에서는 focal length와 거리를 함께 늘려도 이미지가 거의 같으므로 focal length가 결정되지 않는다.</p>
 <h3>확인할 항목</h3>
 <ul>
-<li>파라미터의 표준편차: <code>cv2.calibrateCameraExtended</code>가 출력한다. $f_x$의 표준편차가 $f_x$의 0.1~0.2%보다 크면 자세를 추가한다.</li>
-<li>별도의 이미지: calibration에 쓰지 않은 이미지에서 reprojection error를 계산한다. 이때 $K$와 왜곡 계수는 고정하고 타깃의 자세만 추정한다.</li>
+<li>파라미터의 표준편차: <code>cv2.calibrateCameraExtended</code>가 출력한다. $f_x$의 표준편차가 $f_x$의 0.1~0.2%보다 크면 pose를 추가한다.</li>
+<li>별도의 이미지: calibration에 쓰지 않은 이미지에서 reprojection error를 계산한다. 이때 $K$와 왜곡 계수는 고정하고 타깃의 pose만 추정한다.</li>
 <li>Residual의 분포: residual을 이미지 위에 표시한다. 방향이 일정한 패턴이 있으면 왜곡 모델이 맞지 않는 것이다.</li>
 <li>이미지별 오차: 다른 이미지보다 오차가 큰 이미지는 검출 결과를 확인한다.</li>
 <li>직선: undistort한 이미지에서 실제 직선이 직선인지 확인한다.</li>
@@ -184,16 +184,16 @@ print("오차가 큰 이미지", np.argsort(-per_view.ravel())[:3])</code></pre>
 
 <h2 id="s11">11. 여러 센서의 calibration</h2>
 <h3>Stereo</h3>
-<p>두 카메라가 같은 타깃을 동시에 찍은 이미지에서 상대 자세를 구한다. 타깃에서 카메라 1, 2로 가는 변환이 $T_1,T_2$이면 $T_{21}=T_2T_1^{-1}$이며 모든 이미지에서 같아야 한다. <code>cv2.stereoCalibrate</code>는 이 조건으로 전체 reprojection error를 최소화한다. Intrinsic을 각각 먼저 구하고 <code>CALIB_FIX_INTRINSIC</code>으로 고정한다.</p>
+<p>두 카메라가 같은 타깃을 동시에 찍은 이미지에서 relative pose를 구한다. 타깃에서 카메라 1, 2로 가는 변환이 $T_1,T_2$이면 $T_{21}=T_2T_1^{-1}$이며 모든 이미지에서 같아야 한다. <code>cv2.stereoCalibrate</code>는 이 조건으로 전체 reprojection error를 최소화한다. Intrinsic을 각각 먼저 구하고 <code>CALIB_FIX_INTRINSIC</code>으로 고정한다.</p>
 <h3>Hand-eye</h3>
-<p>로봇 손에 부착한 카메라의 위치 $X$(손과 카메라 사이의 변환)를 구한다. 로봇을 두 자세로 움직였을 때 손의 상대 움직임을 $A$, 카메라의 상대 움직임을 $B$라 하면 다음이 성립한다.</p>
+<p>로봇 손에 부착한 카메라의 위치 $X$(손과 카메라 사이의 변환)를 구한다. 로봇을 두 pose로 움직였을 때 손의 상대 움직임을 $A$, 카메라의 상대 움직임을 $B$라 하면 다음이 성립한다.</p>
 $$AX=XB$$
 <p>회전축이 서로 평행하지 않은 움직임이 두 번 이상 필요하다. <code>cv2.calibrateHandEye</code>를 사용한다.</p>
 <h3>Camera-IMU, Camera-LiDAR</h3>
-<p>Camera-IMU는 상대 자세와 시간 차이를 함께 추정한다. Kalibr를 사용하며, 모든 축으로 회전과 가속이 있는 움직임이 필요하다. Camera-LiDAR는 타깃 평면이나 모서리를 양쪽 센서에서 검출하여 정합한다.</p>
+<p>Camera-IMU는 relative pose와 시간 차이를 함께 추정한다. Kalibr를 사용하며, 모든 축으로 회전과 가속이 있는 움직임이 필요하다. Camera-LiDAR는 타깃 평면이나 모서리를 양쪽 센서에서 검출하여 align한다.</p>
 
 <h2 id="s12">12. Self-calibration</h2>
-<p>타깃 없이 일반 장면의 이미지에서 intrinsic을 추정하는 방법이다. SfM에서 bundle adjustment를 할 때 카메라 자세, 3D 점과 함께 $K$와 왜곡 계수를 최적화한다(<a href="../3d-reconstruction/">3D Reconstruction</a>).</p>
+<p>타깃 없이 일반 장면의 이미지에서 intrinsic을 추정하는 방법이다. SfM에서 bundle adjustment를 할 때 camera pose, 3D 점과 함께 $K$와 왜곡 계수를 최적화한다(<a href="../3d-reconstruction/">3D Reconstruction</a>).</p>
 <p>모든 이미지가 같은 $K$를 공유한다는 조건이 제약이 된다. 촬영 경로에 따라 파라미터가 결정되지 않는 경우가 있다.</p>
 <div class="scroll"><table>
 <tr><th>촬영 경로</th><th>문제</th></tr>
@@ -297,7 +297,7 @@ reprojection error RMS: 0.276 px</code></pre>
 <li>칸 수와 안쪽 모서리 수 혼동: <code>findChessboardCorners</code>는 안쪽 모서리 수를 입력한다. 10×7칸이면 9×6이다.</li>
 <li>이미지 크기의 순서: OpenCV는 (폭, 높이), NumPy의 <code>shape</code>는 (높이, 폭)이다.</li>
 <li>해상도 변경: 다른 해상도에서 사용하려면 $K$를 비율에 맞게 바꾼다. 센서의 일부만 사용하는 모드이면 다시 calibration한다.</li>
-<li>Principal point의 오차: $c_x,c_y$는 결정하기 어려운 값이며 회전과 상쇄된다. 이미지 중앙에서 크게 벗어나면 촬영 자세를 추가한다.</li>
+<li>Principal point의 오차: $c_x,c_y$는 결정하기 어려운 값이며 회전과 상쇄된다. 이미지 중앙에서 크게 벗어나면 촬영 pose를 추가한다.</li>
 <li>왜곡 계수의 외삽: 데이터가 없는 이미지 가장자리에서 다항식이 급격히 변할 수 있다.</li>
 <li>온도와 충격: 렌즈의 위치가 변하면 파라미터도 변한다. 정밀 측정에서는 주기적으로 다시 측정한다.</li>
 </ul>

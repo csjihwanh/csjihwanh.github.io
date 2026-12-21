@@ -54,7 +54,7 @@ def interpolate(T0, T1, s):
     return T0 @ se3_exp(s * se3_log(se3_inv(T0) @ T1))
 
 def estimate_pose(X_w, uv, K, T, iters=10):
-    """reprojection error를 최소화하는 w2c 자세 (Gauss-Newton, 왼쪽 perturbation)"""
+    """reprojection error를 최소화하는 w2c pose (Gauss-Newton, 왼쪽 perturbation)"""
     for it in range(iters):
         X = X_w @ T[:3, :3].T + T[:3, 3]
         x, y, z = X.T

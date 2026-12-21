@@ -31,7 +31,7 @@ bad = rng.random(len(uv)) < 0.1                     # 잘못된 매칭 10%
 uv[bad] = rng.uniform([0, 0], [1280, 720], (bad.sum(), 2))
 obs = uv.reshape(N_CAM, N_PT, 2)
 
-# 2. 초기화: 이미지 두 장에서 essential matrix와 상대 자세
+# 2. 초기화: 이미지 두 장에서 essential matrix와 relative pose
 i0, i1 = 0, 3
 E, m = cv2.findEssentialMat(obs[i0], obs[i1], K, method=cv2.RANSAC, prob=0.999, threshold=1.5)
 _, R, t, m = cv2.recoverPose(E, obs[i0], obs[i1], K, mask=m)

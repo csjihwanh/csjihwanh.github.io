@@ -15,7 +15,7 @@
 <p><a href="/">Home</a> | <a href="../">Study</a></p>
 </header>
 <main>
-<p>SE(3)는 3차원 강체 변환(회전과 이동) 전체의 집합이다. 카메라 자세, 로봇의 위치, 물체의 움직임을 나타내는 데 사용한다. 이 문서는 정의, 회전의 표현, Lie algebra, 미분과 최적화를 다룬다. 카메라의 $[R\mid t]$는 <a href="../camera-models/">Camera Models</a> 5절에서 다룬다.</p>
+<p>SE(3)는 3차원 rigid transformation(회전과 이동) 전체의 집합이다. Camera pose, 로봇의 위치, 물체의 움직임을 나타내는 데 사용한다. 이 문서는 정의, 회전의 표현, Lie algebra, 미분과 최적화를 다룬다. 카메라의 $[R\mid t]$는 <a href="../camera-models/">Camera Models</a> 5절에서 다룬다.</p>
 <h2>Contents</h2>
 <ol class="toc">
 <li><a href="#s1">정의</a></li>
@@ -26,9 +26,9 @@
 <li><a href="#s6">SE(3)의 exponential map과 logarithm map</a></li>
 <li><a href="#s7">Adjoint</a></li>
 <li><a href="#s8">Perturbation과 미분</a></li>
-<li><a href="#s9">자세 최적화</a></li>
+<li><a href="#s9">Pose 최적화</a></li>
 <li><a href="#s10">보간과 평균</a></li>
-<li><a href="#s11">자세 오차의 측정</a></li>
+<li><a href="#s11">Pose 오차의 측정</a></li>
 <li><a href="#s12">관련된 transformation group</a></li>
 <li><a href="#s13">딥러닝에서의 사용</a></li>
 <li><a href="#s14">NumPy 구현</a></li>
@@ -77,7 +77,7 @@ $$p_a=T_{ab}\,p_b,\qquad T_{ac}=T_{ab}T_{bc},\qquad T_{ba}=T_{ab}^{-1}$$
 <ul>
 <li>$T_{cw}$: world-to-camera. OpenCV의 extrinsic $[R\mid t]$이다.</li>
 <li>$T_{wc}$: camera-to-world. $R_{wc}$의 열은 월드 좌표로 나타낸 카메라의 축이고, $t_{wc}$는 카메라의 위치이다.</li>
-<li>두 카메라의 상대 자세: $T_{21}=T_{2w}T_{1w}^{-1}$</li>
+<li>두 카메라의 relative pose: $T_{21}=T_{2w}T_{1w}^{-1}$</li>
 </ul>
 <h3>왼쪽 곱과 오른쪽 곱</h3>
 <p>$T_{wc}$에 변환 $\Delta$를 곱하는 위치에 따라 의미가 다르다.</p>
@@ -156,14 +156,14 @@ $$V^{-1}=I-\frac12\phi^\wedge+\left(\frac{1}{\theta^2}-\frac{1+\cos\theta}{2\the
 <p>예: $\rho=(1,0,0)$, $\phi=(0,0,\pi/2)$이면 $t=(2/\pi,\,2/\pi,\,0)\approx(0.637,\,0.637,\,0)$이다. 90° 회전하면서 길이 1의 원호를 따라 이동한 결과이다.</p>
 <p>성분 순서는 문헌마다 다르다. 이 문서는 $(\rho,\phi)$를 사용한다. $(\phi,\rho)$를 사용하는 라이브러리에서는 Jacobian과 adjoint의 블록 순서도 바뀐다.</p>
 <h3>Screw motion</h3>
-<p>모든 강체 변환은 한 축에 대한 회전과 그 축 방향의 이동으로 표현된다(Chasles의 정리). $\exp(s\,\xi^\wedge)$, $s\in[0,1]$은 이 나선 운동의 경로이다.</p>
+<p>모든 rigid transformation은 한 축에 대한 회전과 그 축 방향의 이동으로 표현된다(Chasles의 정리). $\exp(s\,\xi^\wedge)$, $s\in[0,1]$은 이 나선 운동의 경로이다.</p>
 
 <h2 id="s7">7. Adjoint</h2>
 <p>같은 움직임을 다른 좌표계의 twist로 바꾸는 행렬이다. 다음 식으로 정의한다.</p>
 $$T\exp(\xi^\wedge)\,T^{-1}=\exp\!\big((\mathrm{Ad}_T\,\xi)^\wedge\big),\qquad\mathrm{Ad}_T=\begin{bmatrix}R&t^\wedge R\\0&R\end{bmatrix}$$
 <p>오른쪽에 곱한 변화량을 왼쪽으로 옮길 때 사용한다.</p>
 $$T\exp(\xi^\wedge)=\exp\!\big((\mathrm{Ad}_T\,\xi)^\wedge\big)\,T$$
-<p>예를 들어 카메라 좌표의 속도를 월드 좌표의 속도로 바꾸거나, 자세의 covariance를 다른 좌표계로 옮길 때($\Sigma'=\mathrm{Ad}_T\,\Sigma\,\mathrm{Ad}_T^\top$) 사용한다. SO(3)에서는 $\mathrm{Ad}_R=R$이다.</p>
+<p>예를 들어 카메라 좌표의 속도를 월드 좌표의 속도로 바꾸거나, pose의 covariance를 다른 좌표계로 옮길 때($\Sigma'=\mathrm{Ad}_T\,\Sigma\,\mathrm{Ad}_T^\top$) 사용한다. SO(3)에서는 $\mathrm{Ad}_R=R$이다.</p>
 
 <h2 id="s8">8. Perturbation과 미분</h2>
 <p>SE(3)는 벡터 공간이 아니므로 $T$에 작은 값을 더해 미분할 수 없다. 대신 작은 변환 $\exp(\delta^\wedge)$를 곱하고 $\delta\in\mathbb{R}^6$에 대해 $\delta=0$에서 미분한다.</p>
@@ -179,8 +179,8 @@ $$\text{왼쪽: }\ \frac{\partial q}{\partial\delta}=\begin{bmatrix}I&-q^\wedge\
 $$\exp\!\big((\phi+\delta)^\wedge\big)\approx\exp\!\big((J_l(\phi)\,\delta)^\wedge\big)\exp(\phi^\wedge)$$
 <p>$J_l$을 left Jacobian이라 한다. SO(3)의 $J_l(\phi)$는 6절의 $V$와 같다. Right Jacobian은 $J_r(\phi)=J_l(-\phi)$이다. 매개변수 $\phi$로 직접 미분할 때 필요하며, identity 근처의 perturbation을 사용하면 필요하지 않다.</p>
 
-<h2 id="s9">9. 자세 최적화</h2>
-<p>자세에 대한 최소제곱 문제는 다음 순서로 푼다. Residual $r_i(T)$의 예는 reprojection error $\pi(K,Tp_i)-u_i$이다.</p>
+<h2 id="s9">9. Pose 최적화</h2>
+<p>Pose에 대한 최소제곱 문제는 다음 순서로 푼다. Residual $r_i(T)$의 예는 reprojection error $\pi(K,Tp_i)-u_i$이다.</p>
 <ol>
 <li>현재 $T$에서 $r_i$와 perturbation에 대한 Jacobian $J_i$를 계산한다.</li>
 <li>$\left(\sum J_i^\top J_i\right)\delta=-\sum J_i^\top r_i$를 푼다.</li>
@@ -190,11 +190,11 @@ $$\exp\!\big((\phi+\delta)^\wedge\big)\approx\exp\!\big((J_l(\phi)\,\delta)^\wed
 <p>갱신 후에도 $T$는 항상 SE(3)의 원소이다. 매 반복에서 tangent space를 현재 $T$에 다시 잡으므로 특이점의 영향을 받지 않는다. 왼쪽 perturbation으로 구한 $\delta$는 왼쪽에 곱해야 한다.</p>
 <p>Pinhole reprojection error의 Jacobian은 연쇄법칙으로 구한다. $q=(x,y,z)$는 카메라 좌표의 점이다.</p>
 $$J=\begin{bmatrix}f_x/z&0&-f_xx/z^2\\0&f_y/z&-f_yy/z^2\end{bmatrix}\begin{bmatrix}I&-q^\wedge\end{bmatrix}$$
-<h3>신경망 학습에서의 자세 최적화</h3>
-<p>NeRF나 3DGS에서 카메라 자세를 함께 최적화할 때는 기준 자세 $T_0$를 고정하고 $\exp(\delta^\wedge)\,T_0$의 $\delta$를 0으로 초기화하여 학습한다. 이동과 회전은 단위가 다르므로 학습률을 따로 설정한다.</p>
+<h3>신경망 학습에서의 pose 최적화</h3>
+<p>NeRF나 3DGS에서 camera pose를 함께 최적화할 때는 기준 pose $T_0$를 고정하고 $\exp(\delta^\wedge)\,T_0$의 $\delta$를 0으로 초기화하여 학습한다. 이동과 회전은 단위가 다르므로 학습률을 따로 설정한다.</p>
 
 <h2 id="s10">10. 보간과 평균</h2>
-<p>두 자세 사이의 보간은 상대 변환의 로그를 $s$배 하여 구한다.</p>
+<p>두 pose 사이의 보간은 상대 변환의 로그를 $s$배 하여 구한다.</p>
 $$T(s)=T_0\exp\!\big(s\,\log(T_0^{-1}T_1)\big),\qquad s\in[0,1]$$
 <figure>
 <img src="img/interp.png" width="680" loading="lazy" alt="회전 행렬의 선형 보간과 SO(3) 위의 보간 비교">
@@ -203,12 +203,12 @@ $$T(s)=T_0\exp\!\big(s\,\log(T_0^{-1}T_1)\big),\qquad s\in[0,1]$$
 <p>회전은 SLERP, 이동은 선형으로 따로 보간하는 방법도 사용한다. 경로가 다르다.</p>
 <figure>
 <img src="img/screw.png" width="720" loading="lazy" alt="SE(3) 보간과 분리 보간의 경로 비교">
-<figcaption>160° 회전과 이동을 포함한 두 자세의 보간. SE(3) 보간은 나선, 분리 보간은 직선 경로이다.</figcaption>
+<figcaption>160° 회전과 이동을 포함한 두 pose의 보간. SE(3) 보간은 나선, 분리 보간은 직선 경로이다.</figcaption>
 </figure>
-<p>카메라 경로를 만들 때는 이동 경로가 직선인 분리 보간을 많이 사용한다. SE(3) 보간은 일정한 속도의 강체 운동을 가정하는 경우에 적합하다.</p>
+<p>카메라 경로를 만들 때는 이동 경로가 직선인 분리 보간을 많이 사용한다. SE(3) 보간은 일정한 속도의 rigid motion을 가정하는 경우에 적합하다.</p>
 <p>회전의 평균은 행렬 평균을 SVD로 직교화하거나, tangent space에서 평균을 구하고 갱신하는 과정을 반복하여 구한다. Quaternion을 평균할 때는 부호를 먼저 통일한다.</p>
 
-<h2 id="s11">11. 자세 오차의 측정</h2>
+<h2 id="s11">11. Pose 오차의 측정</h2>
 <p>회전 오차는 상대 회전의 각도로 측정한다.</p>
 $$e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R)-1}{2}$$
 <p>이동 오차는 거리 $\lVert\hat t-t\rVert$로 측정한다. 스케일을 알 수 없으면 두 이동 벡터의 각도를 사용한다.</p>
@@ -217,7 +217,7 @@ $$e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R)-1}{2}$$
 <tr><td>RRA@τ, RTA@τ</td><td>상대 회전, 상대 이동 방향의 각도 오차가 τ도 미만인 이미지 쌍의 비율</td></tr>
 <tr><td>AUC@30, mAA@30</td><td>임계값을 30도까지 바꾸며 구한 정확도 곡선의 면적. 쌍마다 두 오차 중 큰 값을 사용</td></tr>
 <tr><td>ATE</td><td>전체 궤적을 정답에 정렬한 뒤 카메라 위치의 RMSE</td></tr>
-<tr><td>RPE</td><td>일정 간격의 상대 자세 오차. 누적 오차를 측정</td></tr>
+<tr><td>RPE</td><td>일정 간격의 relative pose 오차. Drift를 측정</td></tr>
 </table></div>
 <p>회전(rad)과 이동(m)은 단위가 다르다. SE(3)에는 왼쪽 곱과 오른쪽 곱 모두에 불변인 거리가 존재하지 않는다. 두 오차를 하나로 합치려면 가중치를 정해야 하며, 결과는 가중치에 따라 달라진다. Reprojection error를 사용하면 단위가 픽셀로 통일된다.</p>
 
@@ -241,16 +241,16 @@ $$e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R)-1}{2}$$
 <h2 id="s13">13. 딥러닝에서의 사용</h2>
 <div class="scroll"><table>
 <tr><th>사용</th><th>내용</th></tr>
-<tr><td>자세 회귀</td><td>VGGT는 quaternion, 이동, 시야각을 출력한다. π³는 9D 회전을 출력하고 SVD로 직교화한다.</td></tr>
-<tr><td>자세의 간접 표현</td><td>픽셀별 ray의 원점과 방향을 출력하고 자세를 나중에 계산한다(Depth Anything 3).</td></tr>
-<tr><td>카메라 조건 생성 모델</td><td>자세를 Plücker 좌표 $(o\times d,\,d)$로 변환하여 입력한다. 첫 프레임에 대한 상대 자세를 사용하여 월드 좌표의 선택에 의존하지 않도록 한다.</td></tr>
-<tr><td>로봇 제어</td><td>End-effector의 목표를 상대 자세 $T_{t}^{-1}T_{t+1}$로 출력한다.</td></tr>
+<tr><td>Pose 회귀</td><td>VGGT는 quaternion, 이동, 시야각을 출력한다. π³는 9D 회전을 출력하고 SVD로 직교화한다.</td></tr>
+<tr><td>Pose의 간접 표현</td><td>픽셀별 ray의 원점과 방향을 출력하고 pose를 나중에 계산한다(Depth Anything 3).</td></tr>
+<tr><td>카메라 조건 생성 모델</td><td>Pose를 Plücker 좌표 $(o\times d,\,d)$로 변환하여 입력한다. 첫 프레임에 대한 relative pose를 사용하여 월드 좌표의 선택에 의존하지 않도록 한다.</td></tr>
+<tr><td>로봇 제어</td><td>End-effector의 목표를 relative pose $T_{t}^{-1}T_{t+1}$로 출력한다.</td></tr>
 <tr><td>SE(3) equivariance</td><td>입력에 $T$를 적용하면 출력에도 $T$가 적용되도록 구조를 설계한다. 분자와 단백질 구조 예측에 사용한다.</td></tr>
 </table></div>
 <p>회전 손실로는 geodesic 각도 또는 $\lVert\hat R-R\rVert_F$를 사용한다. 두 값은 $\lVert\hat R-R\rVert_F=2\sqrt2\,\sin(e_R/2)$로 대응한다. Frobenius norm은 $\arccos$를 포함하지 않아 기울기가 안정적이다. Quaternion에 L2 손실을 적용할 때는 $q$와 $-q$ 중 가까운 쪽을 사용한다.</p>
 
 <h2 id="s14">14. NumPy 구현</h2>
-<p>Exponential map, logarithm map, adjoint, 보간, 자세 최적화의 구현이다. 파일: <a href="se3_demo.py">se3_demo.py</a>. Exponential map은 <code>scipy.linalg.expm</code>과 일치하며, Jacobian은 수치 미분으로 검증했다.</p>
+<p>Exponential map, logarithm map, adjoint, 보간, pose 최적화의 구현이다. 파일: <a href="se3_demo.py">se3_demo.py</a>. Exponential map은 <code>scipy.linalg.expm</code>과 일치하며, Jacobian은 수치 미분으로 검증했다.</p>
 <pre><code>import numpy as np
 
 def hat(w):
@@ -307,7 +307,7 @@ def interpolate(T0, T1, s):
     return T0 @ se3_exp(s * se3_log(se3_inv(T0) @ T1))
 
 def estimate_pose(X_w, uv, K, T, iters=10):
-    """reprojection error를 최소화하는 w2c 자세 (Gauss-Newton, 왼쪽 perturbation)"""
+    """reprojection error를 최소화하는 w2c pose (Gauss-Newton, 왼쪽 perturbation)"""
     for it in range(iters):
         X = X_w @ T[:3, :3].T + T[:3, 3]
         x, y, z = X.T
@@ -358,7 +358,7 @@ if __name__ == "__main__":
 <li>$\rho$와 $t$ 혼동: logarithm map의 이동 성분은 $V^{-1}t$이다.</li>
 <li>Perturbation 방향 불일치: 왼쪽 perturbation의 Jacobian으로 구한 $\delta$를 오른쪽에 곱하면 수렴하지 않거나 느려진다.</li>
 <li>직교성 손실: 회전 행렬을 반복해서 곱하면 오차가 누적된다. SVD 또는 quaternion 정규화로 보정한다.</li>
-<li>좌표축 약속: OpenCV와 OpenGL의 자세는 카메라 쪽에 $\mathrm{diag}(1,-1,-1,1)$을 곱해 변환한다. c2w에서는 오른쪽, w2c에서는 왼쪽에 곱한다.</li>
+<li>좌표축 약속: OpenCV와 OpenGL의 pose는 카메라 쪽에 $\mathrm{diag}(1,-1,-1,1)$을 곱해 변환한다. c2w에서는 오른쪽, w2c에서는 왼쪽에 곱한다.</li>
 </ul>
 
 <h2 id="s16">16. 참고자료</h2>

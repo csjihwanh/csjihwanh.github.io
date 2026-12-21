@@ -240,7 +240,7 @@ $$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}\;\to\;\left(\frac{fX}{Z},\ \frac{fY}{Z}\
 <text x="70" y="61" font-weight="bold">월드</text><text x="70" y="82">(Xw, Yw, Zw)</text><text x="275" y="61" font-weight="bold">카메라</text><text x="275" y="82">(X, Y, Z)</text><text x="480" y="61" font-weight="bold">정규화 이미지</text><text x="480" y="82">(x, y)</text><text x="685" y="61" font-weight="bold">픽셀</text><text x="685" y="82">(u, v)</text>
 <g stroke="#0073e6" stroke-width="2"><line x1="139" y1="65" x2="200" y2="65"/><line x1="344" y1="65" x2="405" y2="65"/><line x1="549" y1="65" x2="610" y2="65"/></g>
 <g fill="#0073e6"><path d="M208 65l-10-5v10zM413 65l-10-5v10zM618 65l-10-5v10z"/><text x="172" y="52">[R|t]</text><text x="377" y="52">투영</text><text x="582" y="52">K</text></g>
-<g fill="#555" font-size="13"><text x="172" y="118">자세</text><text x="377" y="118">pinhole / fisheye</text><text x="582" y="118">픽셀 단위</text></g>
+<g fill="#555" font-size="13"><text x="172" y="118">pose</text><text x="377" y="118">pinhole / fisheye</text><text x="582" y="118">픽셀 단위</text></g>
 </svg>
 </figure>
 <div class="scroll"><table>
@@ -592,15 +592,15 @@ out = cv2.remap(img, m1, m2, cv2.INTER_LINEAR)
 <img src="https://upload.wikimedia.org/wikipedia/commons/1/14/Epipolar_geometry.svg" width="520" loading="lazy" alt="두 카메라 중심과 3D 점이 만드는 epipolar 평면과 epipolar line">
 <figcaption>왼쪽 픽셀 $X_L$에 대응하는 3D 점의 후보($X, X_1, X_2, X_3$)는 오른쪽 이미지에서 epipolar line(빨간색) 위에 투영된다. <span class="credit">그림: <a href="https://commons.wikimedia.org/wiki/File:Epipolar_geometry.svg">Arne Nordmann</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></span></figcaption>
 </figure>
-<p>대응점은 epipolar line 위에 있다. 두 카메라 좌표의 관계가 $X_2=RX_1+t$이고 $d_1,d_2$가 각 카메라의 ray 방향일 때 다음이 성립한다.</p>
+<p>Correspondence는 epipolar line 위에 있다. 두 카메라 좌표의 관계가 $X_2=RX_1+t$이고 $d_1,d_2$가 각 카메라의 ray 방향일 때 다음이 성립한다.</p>
 $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <p>$[t]_\times$는 외적을 나타내는 행렬, $E$는 essential matrix이다. 이 식은 $d_2$, $Rd_1$, $t$가 한 평면에 있다는 조건이다. Pinhole의 픽셀 좌표에서는 fundamental matrix $F=K_2^{-\top}EK_1^{-1}$를 사용한다.</p>
 <p>Fisheye에서는 epipolar line이 곡선이 되므로 $F$를 사용할 수 없다. Ray 방향에 대한 $d_2^\top E\,d_1=0$은 그대로 성립한다.</p>
 <h3>관련 개념</h3>
-<p>SfM과 bundle adjustment는 <a href="../3d-reconstruction/">3D Reconstruction</a>, 카메라 자세의 계산은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
+<p>SfM과 bundle adjustment는 <a href="../3d-reconstruction/">3D Reconstruction</a>, camera pose의 계산은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
 <ul>
 <li>Stereo: 정렬된 두 카메라에서 $Z=fB/\text{disparity}$이다. $B$는 두 카메라 사이의 거리(baseline)이다.</li>
-<li>PnP: 3D 점과 픽셀의 대응에서 카메라 자세 $[R\mid t]$를 구한다.</li>
+<li>PnP: 3D 점과 픽셀의 대응에서 camera pose $[R\mid t]$를 구한다.</li>
 <li>SfM, bundle adjustment: 여러 이미지에서 카메라 파라미터와 3D 점을 함께 추정한다. 전체 reprojection error를 최소화한다. 대표적인 구현은 COLMAP이다.</li>
 <li>스케일 모호성: 장면과 카메라 이동을 같은 비율로 키우면 이미지가 같으므로, 이미지만으로는 절대 크기를 결정할 수 없다. 길이를 아는 물체, baseline, IMU 등의 추가 정보가 필요하다.</li>
 </ul>
@@ -612,7 +612,7 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <tr><td>3D Gaussian Splatting</td><td>투영 함수를 1차 근사하여 3D Gaussian을 이미지에 투영한다. 왜곡이 큰 카메라에서는 근사 오차가 커진다. Fisheye-GS는 fisheye용 투영과 기울기를 유도했고, 3DGUT는 1차 근사를 unscented transform으로 대체했다.</td></tr>
 <tr><td>Monocular depth</td><td>같은 이미지라도 $f$에 따라 실제 깊이가 달라진다. Metric depth 모델은 $K$를 입력으로 받거나 함께 추정한다.</td></tr>
 <tr><td>카메라 제어 영상 생성</td><td>카메라 파라미터를 픽셀별 ray로 변환해 조건으로 입력한다. Plücker 좌표 $(o\times d,\ d)$가 자주 사용된다.</td></tr>
-<tr><td>데이터 증강</td><td>Resize와 crop을 적용하면 $K$를 수정해야 한다(6절). 좌우 반전은 카메라 자세와 3D 라벨도 수정해야 한다.</td></tr>
+<tr><td>데이터 증강</td><td>Resize와 crop을 적용하면 $K$를 수정해야 한다(6절). 좌우 반전은 camera pose와 3D 라벨도 수정해야 한다.</td></tr>
 </table></div>
 <h3>COLMAP 카메라 모델 선택</h3>
 <div class="scroll"><table>
@@ -688,7 +688,7 @@ print("왕복 오차:", np.abs(unproject_pinhole(uv, depth, K, R, t) - X_w).max(
 <h2 id="s18">18. 용어 정리와 참고자료</h2>
 <div class="scroll"><table>
 <tr><th>용어</th><th>뜻</th></tr>
-<tr><td>Intrinsic / extrinsic</td><td>카메라 내부의 성질 $K$ / 카메라의 자세 $[R\mid t]$</td></tr>
+<tr><td>Intrinsic / extrinsic</td><td>카메라 내부의 성질 $K$ / 카메라의 pose $[R\mid t]$</td></tr>
 <tr><td>Optical axis, principal point</td><td>카메라가 향하는 중심축 / 광축과 이미지의 교점</td></tr>
 <tr><td>FoV</td><td>카메라의 시야각. 가로, 세로, 대각선 기준이 있음</td></tr>
 <tr><td>Projection / unprojection</td><td>3D에서 픽셀로 / 픽셀에서 ray 또는 3D로</td></tr>

@@ -53,4 +53,4 @@ mutual = (n21[n12] == np.arange(len(X11))) & (d12 < 0.1)
 proj = (X1[mutual] - C2) @ R2                   # 정답 대응 위치
 gt = proj[:, :2] / proj[:, 2:] * f
 px = np.c_[u.ravel(), v.ravel()][n12[mutual]]
-print(f"대응점: {mutual.sum()}개, 중앙값 오차: {np.median(np.linalg.norm(px - gt, axis=1)):.2f} px")
+print(f"correspondence: {mutual.sum()}개, 중앙값 오차: {np.median(np.linalg.norm(px - gt, axis=1)):.2f} px")
