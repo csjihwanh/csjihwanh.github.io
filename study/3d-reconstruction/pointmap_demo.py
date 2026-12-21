@@ -13,7 +13,7 @@ def pointmap(R, C):
     return C + d * t.min(1, keepdims=True)
 
 def focal(X, iters=20):
-    """Weiszfeld 반복으로 초점거리 추정"""
+    """Weiszfeld 반복으로 focal length 추정"""
     p = np.c_[u.ravel(), v.ravel()]
     q = X[:, :2] / X[:, 2:]
     w = np.ones(len(X))
@@ -41,7 +41,7 @@ noise = lambda X: X + np.random.default_rng(0).normal(0, 0.005, X.shape)
 X11, X21 = noise(X1), noise(X2)                 # 쌍 (1,2)의 출력: 카메라 1 좌표
 X12 = noise((X1 - C2) @ R2) * 0.7               # 쌍 (2,1)의 출력: 카메라 2 좌표, 다른 스케일
 
-print("초점거리:", round(focal(X11), 2))
+print("focal length:", round(focal(X11), 2))
 
 s, R, t = procrustes(X11, X12)                  # 카메라 1 -> 카메라 2
 err = np.rad2deg(np.arccos(np.clip((np.trace(R @ R2) - 1) / 2, -1, 1)))

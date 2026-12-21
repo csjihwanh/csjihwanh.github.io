@@ -72,4 +72,4 @@ if __name__ == "__main__":
     print("초기값   fx fy cx cy:", K0[[0, 1, 0, 1], [0, 1, 2, 2]].round(1))
     for n, g, e, s in zip(["fx", "fy", "cx", "cy", "k1", "k2"], gt, p, std):
         print(f"{n}: 정답 {g:8.3f}  추정 {e:8.3f}  표준편차 {s:.3f}")
-    print(f"재투영 오차 RMS: {rms:.3f} px")
+    print(f"reprojection error RMS: {rms:.3f} px")

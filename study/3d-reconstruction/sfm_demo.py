@@ -39,7 +39,7 @@ print(f"초기 쌍 ({i0},{i1}) inlier: {(m > 0).sum()} / {N_PT}")
 poses = {i0: np.zeros(6), i1: np.r_[cv2.Rodrigues(R)[0].ravel(), t.ravel()]}
 
 def triangulate(j, cams):
-    """점 j를 등록된 카메라로 삼각측량(DLT)하고 재투영 오차로 이상점 제거"""
+    """점 j를 등록된 카메라로 triangulate(DLT)하고 reprojection error로 outlier 제거"""
     cams = list(cams)
     while len(cams) >= 2:
         A = []
@@ -61,7 +61,7 @@ for j in np.flatnonzero(m.ravel()):
     if X is not None:
         points[j] = X
 
-# 3. 나머지 이미지를 PnP로 등록하고 점을 다시 삼각측량
+# 3. 나머지 이미지를 PnP로 등록하고 점을 다시 triangulate
 for c in sorted(set(range(N_CAM)) - {i0, i1}, key=lambda c: abs(c - 1.5)):
     ids = np.array(sorted(points))
     ok, rv, t, inl = cv2.solvePnPRansac(np.array([points[j] for j in ids]), obs[c, ids], K, None, reprojectionError=4)
@@ -100,5 +100,5 @@ def ate(P):
 
 med = lambda x: np.median(np.linalg.norm(residual(x).reshape(-1, 2), axis=1))
 print(f"복원한 점: {len(ids)}개")
-print(f"재투영 오차 중앙값: {med(np.r_[P0.ravel(), X0.ravel()]):.3f} -> {med(sol.x):.3f} px")
+print(f"reprojection error 중앙값: {med(np.r_[P0.ravel(), X0.ravel()]):.3f} -> {med(sol.x):.3f} px")
 print(f"카메라 위치 오차(ATE): {ate(P0):.4f} -> {ate(P1):.4f}")

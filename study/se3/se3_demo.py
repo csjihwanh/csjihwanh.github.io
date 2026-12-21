@@ -11,7 +11,7 @@ def so3_exp(phi):
     return np.eye(3) + np.sin(th) / th * W + (1 - np.cos(th)) / th**2 * W @ W
 
 def so3_log(R):
-    # 쿼터니언을 거치면 회전각 0과 pi 근처에서도 안정적이다
+    # quaternion을 거치면 회전각 0과 pi 근처에서도 안정적이다
     K = np.array([
         [R[0,0]-R[1,1]-R[2,2], R[0,1]+R[1,0], R[0,2]+R[2,0], R[2,1]-R[1,2]],
         [R[0,1]+R[1,0], R[1,1]-R[0,0]-R[2,2], R[1,2]+R[2,1], R[0,2]-R[2,0]],
@@ -54,7 +54,7 @@ def interpolate(T0, T1, s):
     return T0 @ se3_exp(s * se3_log(se3_inv(T0) @ T1))
 
 def estimate_pose(X_w, uv, K, T, iters=10):
-    """재투영 오차를 최소화하는 w2c 자세 (Gauss-Newton, 왼쪽 섭동)"""
+    """reprojection error를 최소화하는 w2c 자세 (Gauss-Newton, 왼쪽 perturbation)"""
     for it in range(iters):
         X = X_w @ T[:3, :3].T + T[:3, 3]
         x, y, z = X.T

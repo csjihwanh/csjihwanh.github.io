@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Camera Models - Jihwan Hong</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
-<link rel="stylesheet" href="../style.css?v=2">
+<link rel="stylesheet" href="../style.css?v=3">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
 </head>
@@ -25,12 +25,12 @@
 <ol class="toc">
 <li><a href="#s1">Pinhole camera의 원리</a></li>
 <li><a href="#s2">Pinhole 투영 유도</a></li>
-<li><a href="#s3">동차좌표</a></li>
+<li><a href="#s3">Homogeneous coordinates</a></li>
 <li><a href="#s4">좌표계</a></li>
-<li><a href="#s5">외부 파라미터 [R|t]</a></li>
-<li><a href="#s6">내부 파라미터 K</a></li>
+<li><a href="#s5">Extrinsic [R|t]</a></li>
+<li><a href="#s6">Intrinsic K</a></li>
 <li><a href="#s7">투영 행렬과 계산 예제</a></li>
-<li><a href="#s8">역투영 (unprojection)</a></li>
+<li><a href="#s8">Unprojection</a></li>
 <li><a href="#s9">렌즈 왜곡</a></li>
 <li><a href="#s10">Fisheye 카메라</a></li>
 <li><a href="#s11">Pinhole / fisheye 비교 데모</a></li>
@@ -100,7 +100,7 @@
 </figure>
 <p>통과하는 빛의 양은 구멍의 면적에 비례한다. 지름 10mm 렌즈는 지름 0.5mm 구멍보다 $(10/0.5)^2=400$배 많은 빛을 받는다.</p>
 <h3>빛이 한 점에 모이는 이유</h3>
-<p>빛은 공기와 유리의 경계면에서 굴절한다. 볼록렌즈는 중심에서 멀수록 앞뒤 표면의 기울기 차이가 크므로 빛을 더 많이 꺾는다. 얇은 렌즈에서 광축으로부터 높이 $h$로 입사한 빛이 꺾이는 각도 $\delta$는 $h$에 비례한다. 비례상수의 역수가 렌즈의 초점거리 $f_{\text{lens}}$이다.</p>
+<p>빛은 공기와 유리의 경계면에서 굴절한다. 볼록렌즈는 중심에서 멀수록 앞뒤 표면의 기울기 차이가 크므로 빛을 더 많이 꺾는다. 얇은 렌즈에서 광축으로부터 높이 $h$로 입사한 빛이 꺾이는 각도 $\delta$는 $h$에 비례한다. 비례상수의 역수가 렌즈의 focal length $f_{\text{lens}}$이다.</p>
 $$\delta\approx\frac{h}{f_{\text{lens}}}$$
 <figure class="scroll">
 <svg viewBox="0 0 680 290" width="680" style="min-width:560px" role="img" aria-label="한 점 P에서 나온 광선이 렌즈 높이에 비례해 꺾여 한 점에서 만나는 모습" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
@@ -208,11 +208,11 @@ $$r=f\tan\theta$$
 <h3>Pinhole 투영의 성질</h3>
 <ul>
 <li>직선은 직선으로 투영된다. 카메라 중심을 지나는 직선은 점으로 투영된다.</li>
-<li>평행선은 소실점(vanishing point)에서 만난다. 카메라 좌표에서 방향이 $d$인 직선의 소실점은 $Kd$이다. $K$는 6절에서 정의한다. 이미지 평면과 평행한 평행선은 평행을 유지한다.</li>
+<li>평행선은 vanishing point에서 만난다. 카메라 좌표에서 방향이 $d$인 직선의 vanishing point는 $Kd$이다. $K$는 6절에서 정의한다. 이미지 평면과 평행한 평행선은 평행을 유지한다.</li>
 <li>길이와 각도는 보존되지 않는다. 이미지 가장자리의 구는 타원으로 투영된다.</li>
 </ul>
 
-<h2 id="s3">3. 동차좌표</h2>
+<h2 id="s3">3. Homogeneous coordinates</h2>
 <p>투영은 3D 점 $(X,Y,Z)$가 주어졌을 때 이미지에서의 위치 $(x,y)$를 구하는 계산이다. 입력은 $X,Y,Z$이고 출력은 $x,y$이다. $x$는 이미지 평면의 가로 좌표, $y$는 세로 좌표이다.</p>
 $$x=f\frac XZ,\qquad y=f\frac YZ$$
 <h3>나눗셈이 있는 이유</h3>
@@ -224,7 +224,7 @@ $$x=aX+bY+cZ\qquad(a,b,c\text{는 상수})$$
 <h3>행렬 곱으로 표현하려는 이유</h3>
 <p>회전, 이동, $K$는 모두 행렬로 표현된다. 투영도 행렬이면 전체 과정을 행렬 하나로 합칠 수 있고($P=K[R\mid t]$, 7절), 카메라 파라미터를 선형 방정식으로 구할 수 있다.</p>
 <h3>나눗셈의 분리</h3>
-<p>동차좌표(homogeneous coordinates)는 나눗셈을 마지막 단계로 분리한다. 먼저 행렬 곱으로 분자와 분모를 각각 계산한다.</p>
+<p>Homogeneous coordinates는 나눗셈을 마지막 단계로 분리한다. 먼저 행렬 곱으로 분자와 분모를 각각 계산한다.</p>
 $$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}=\begin{bmatrix}f&0&0\\0&f&0\\0&0&1\end{bmatrix}\begin{bmatrix}X\\Y\\Z\end{bmatrix}$$
 <p>그다음 마지막 성분으로 나눈다.</p>
 $$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}\;\to\;\left(\frac{fX}{Z},\ \frac{fY}{Z}\right)=(x,y)$$
@@ -260,8 +260,8 @@ $$\begin{bmatrix}fX\\fY\\Z\end{bmatrix}\;\to\;\left(\frac{fX}{Z},\ \frac{fY}{Z}\
 </table></div>
 <p>OpenCV와 OpenGL의 카메라 좌표는 $\mathrm{diag}(1,-1,-1)$을 곱해 상호 변환한다.</p>
 
-<h2 id="s5">5. 외부 파라미터 $[R\mid t]$</h2>
-<p>외부 파라미터(extrinsic)는 카메라의 위치와 방향을 나타낸다. 월드 좌표를 카메라 좌표로 변환하는 식은 다음과 같다.</p>
+<h2 id="s5">5. Extrinsic $[R\mid t]$</h2>
+<p>Extrinsic은 카메라의 위치와 방향을 나타낸다. 월드 좌표를 카메라 좌표로 변환하는 식은 다음과 같다.</p>
 $$X_{c}=R\,X_{w}+t\qquad\Longleftrightarrow\qquad X_c=[R\mid t]\begin{bmatrix}X_w\\1\end{bmatrix}$$
 <ul>
 <li>$R$ ($3\times3$): 회전 행렬. 각 행은 카메라의 $X,Y,Z$축을 월드 좌표로 나타낸 벡터이다.</li>
@@ -278,7 +278,7 @@ $$R^\top R=\begin{bmatrix}r_1\cdot r_1&r_1\cdot r_2&r_1\cdot r_3\\r_2\cdot r_1&r
 <p>2차원의 예: $\theta$ 회전의 역은 $-\theta$ 회전이다. $\cos(-\theta)=\cos\theta$, $\sin(-\theta)=-\sin\theta$를 대입하면 전치와 같다.</p>
 $$R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix},\qquad R(-\theta)=\begin{bmatrix}\cos\theta&\sin\theta\\-\sin\theta&\cos\theta\end{bmatrix}=R(\theta)^\top$$
 <h3>$A^\top=A^{-1}$이 성립하는 행렬</h3>
-<p>정사각행렬 $A$에서 $A^\top=A^{-1}$이 성립하는 필요충분조건은 모든 열의 길이가 1이고 서로 수직인 것이다. 이런 행렬을 직교행렬(orthogonal matrix)이라 한다. 다음 조건은 모두 같은 뜻이다.</p>
+<p>정사각행렬 $A$에서 $A^\top=A^{-1}$이 성립하는 필요충분조건은 모든 열의 길이가 1이고 서로 수직인 것이다. 이런 행렬을 orthogonal matrix라 한다. 다음 조건은 모두 같은 뜻이다.</p>
 <ul>
 <li>$A^\top A=I$</li>
 <li>열이 서로 수직인 단위벡터이다. 행도 마찬가지이다.</li>
@@ -289,9 +289,9 @@ $$R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bma
 <tr><td>회전</td><td>$\begin{bmatrix}0&-1\\1&0\end{bmatrix}$</td><td>성립 ($\det=1$)</td></tr>
 <tr><td>반사</td><td>$\begin{bmatrix}1&0\\0&-1\end{bmatrix}$</td><td>성립 ($\det=-1$)</td></tr>
 <tr><td>확대</td><td>$\begin{bmatrix}2&0\\0&2\end{bmatrix}$</td><td>성립하지 않음. 열이 수직이지만 길이가 2</td></tr>
-<tr><td>전단(shear)</td><td>$\begin{bmatrix}1&1\\0&1\end{bmatrix}$</td><td>성립하지 않음. 열이 수직이 아님</td></tr>
+<tr><td>Shear</td><td>$\begin{bmatrix}1&1\\0&1\end{bmatrix}$</td><td>성립하지 않음. 열이 수직이 아님</td></tr>
 </table></div>
-<p>직교행렬은 회전($\det=1$)과 반사를 포함한 변환($\det=-1$)뿐이다. $K$는 직교행렬이 아니므로 $K^{-1}\ne K^\top$이다.</p>
+<p>Orthogonal matrix는 회전($\det=1$)과 반사를 포함한 변환($\det=-1$)뿐이다. $K$는 orthogonal matrix가 아니므로 $K^{-1}\ne K^\top$이다.</p>
 <h3>회전의 자유도가 3인 이유</h3>
 <p>$R$의 원소는 9개이다. $R^\top R=I$는 다음 6개의 식이다.</p>
 <ul>
@@ -313,8 +313,8 @@ $$0=RC+t\quad\Rightarrow\quad C=-R^\top t$$
 </table></div>
 <p>OpenCV와 COLMAP은 w2c를 사용한다. NeRF 계열 데이터는 주로 c2w를 사용한다.</p>
 
-<h2 id="s6">6. 내부 파라미터 $K$</h2>
-<p>투영 결과를 나타내는 좌표는 두 가지이다. 내부 파라미터(intrinsic) $K$는 첫 번째 좌표를 두 번째 좌표로 바꾼다.</p>
+<h2 id="s6">6. Intrinsic $K$</h2>
+<p>투영 결과를 나타내는 좌표는 두 가지이다. Intrinsic $K$는 첫 번째 좌표를 두 번째 좌표로 바꾼다.</p>
 <ul>
 <li>정규화 좌표 $(x,y)=(X/Z,\,Y/Z)$: 카메라 앞 거리 1에 놓은 평면에서의 위치이다. 원점은 광축이 지나는 이미지 중앙 부근이고 픽셀 단위가 아니다. $x=0.2$는 앞으로 1만큼 갈 때 오른쪽으로 0.2만큼 가는 방향을 뜻한다. 렌즈나 해상도와 무관하다.</li>
 <li>픽셀 좌표 $(u,v)$: 이미지 파일에서의 위치이다. 원점은 이미지의 왼쪽 위이고 단위는 픽셀이다.</li>
@@ -353,19 +353,19 @@ $$u=f_x\,x+c_x,\qquad v=f_y\,y+c_y$$
 $$K=\begin{bmatrix}f_x&s&c_x\\0&f_y&c_y\\0&0&1\end{bmatrix},\qquad u=f_x\,x+s\,y+c_x,\quad v=f_y\,y+c_y$$
 <div class="scroll"><table>
 <tr><th>기호</th><th>이름</th><th>의미</th></tr>
-<tr><td>$f_x,f_y$</td><td>초점거리 (px)</td><td>정규화 좌표 1에 해당하는 픽셀 수. 클수록 시야각이 작음. 정사각 픽셀이면 $f_x\approx f_y$</td></tr>
-<tr><td>$c_x,c_y$</td><td>주점 (principal point)</td><td>광축이 이미지와 만나는 픽셀. 보통 이미지 중앙 부근</td></tr>
+<tr><td>$f_x,f_y$</td><td>Focal length (px)</td><td>정규화 좌표 1에 해당하는 픽셀 수. 클수록 시야각이 작음. 정사각 픽셀이면 $f_x\approx f_y$</td></tr>
+<tr><td>$c_x,c_y$</td><td>Principal point</td><td>광축이 이미지와 만나는 픽셀. 보통 이미지 중앙 부근</td></tr>
 <tr><td>$s$</td><td>skew</td><td>픽셀 축의 기울기. 대부분 0</td></tr>
 </table></div>
 <figure>
-<img src="https://upload.wikimedia.org/wikipedia/commons/b/b9/Pinhole_camera_model_technical_version.svg" width="580" loading="lazy" alt="투영 중심, 이미지 평면, 주점, 주점거리를 표시한 pinhole 카메라 모델">
-<figcaption>Pinhole 모델의 구성 요소. 투영 중심 $O$, 주점 $H$, 주점거리 $c$(본문의 $f$). <span class="credit">그림: <a href="https://commons.wikimedia.org/wiki/File:Pinhole_camera_model_technical_version.svg">Olaf Peters</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></span></figcaption>
+<img src="https://upload.wikimedia.org/wikipedia/commons/b/b9/Pinhole_camera_model_technical_version.svg" width="580" loading="lazy" alt="투영 중심, 이미지 평면, principal point, principal distance를 표시한 pinhole 카메라 모델">
+<figcaption>Pinhole 모델의 구성 요소. 투영 중심 $O$, principal point $H$, principal distance $c$(본문의 $f$). <span class="credit">그림: <a href="https://commons.wikimedia.org/wiki/File:Pinhole_camera_model_technical_version.svg">Olaf Peters</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></span></figcaption>
 </figure>
-<h3>초점거리의 단위 환산</h3>
-<p>렌즈 사양의 초점거리는 mm 단위이고 $K$의 초점거리는 px 단위이다. 센서 폭을 이용해 환산한다.</p>
+<h3>Focal length의 단위 환산</h3>
+<p>렌즈 사양의 focal length는 mm 단위이고 $K$의 focal length는 px 단위이다. 센서 폭을 이용해 환산한다.</p>
 $$f_x=f_{\text{mm}}\times\frac{\text{이미지 폭 (px)}}{\text{센서 폭 (mm)}}$$
-<p>예: 35mm 환산 초점거리 26mm, 이미지 폭 4000px이면 35mm 필름의 폭이 36mm이므로 $f_x\approx 26\times4000/36\approx2889$ px이다. 환산 초점거리는 보통 대각선 기준이므로 화면비가 다르면 근삿값이다.</p>
-<h3>초점거리와 시야각</h3>
+<p>예: 35mm 환산 focal length 26mm, 이미지 폭 4000px이면 35mm 필름의 폭이 36mm이므로 $f_x\approx 26\times4000/36\approx2889$ px이다. 환산 focal length는 보통 대각선 기준이므로 화면비가 다르면 근삿값이다.</p>
+<h3>Focal length와 시야각</h3>
 $$\text{FoV}_x=2\arctan\frac{W}{2f_x}$$
 <p>위 예의 수평 시야각은 약 $69^\circ$이다.</p>
 <figure>
@@ -374,7 +374,7 @@ $$\text{FoV}_x=2\arctan\frac{W}{2f_x}$$
 <div><img src="img/fov-60.jpg" loading="lazy" alt="수평 시야각 60도 렌더링">FoV 60° ($f_x=416$)</div>
 <div><img src="img/fov-90.jpg" loading="lazy" alt="수평 시야각 90도 렌더링">FoV 90° ($f_x=240$)</div>
 </div>
-<figcaption>같은 위치에서 초점거리만 바꾼 렌더링 (폭 480px).</figcaption>
+<figcaption>같은 위치에서 focal length만 바꾼 렌더링 (폭 480px).</figcaption>
 </figure>
 <h3>Resize, crop과 $K$</h3>
 <div class="scroll"><table>
@@ -397,7 +397,7 @@ $$\lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K\,[R\mid t]\begin{bmatrix}X_w\\Y_w
 </ol>
 <p>투영 위치는 $(420,290)$이다. $Z\le0$인 점은 카메라 뒤에 있으므로 제외한다.</p>
 
-<h2 id="s8">8. 역투영 (unprojection)</h2>
+<h2 id="s8">8. Unprojection</h2>
 <p>픽셀 $(u,v)$ 하나로는 3D 점이 아니라 ray의 방향만 결정된다.</p>
 $$d=K^{-1}\begin{bmatrix}u\\v\\1\end{bmatrix}=\begin{bmatrix}(u-c_x)/f_x\\(v-c_y)/f_y\\1\end{bmatrix}\qquad(s=0)$$
 <p>깊이 $Z$가 주어지면 3D 점이 결정된다. 이 연산을 unprojection 또는 back-projection이라 하며, depth map을 point cloud로 변환할 때 사용한다.</p>
@@ -470,12 +470,12 @@ $$\begin{aligned}\rho&=\sqrt{X^2+Y^2},\qquad \theta=\operatorname{atan2}(\rho,Z)
 <p>실제 렌즈는 위 투영 함수를 정확히 따르지 않는다. Kannala-Brandt 모델은 $r(\theta)$를 $\theta$의 홀수차 다항식으로 근사한다. OpenCV의 <code>cv2.fisheye</code>와 COLMAP의 <code>OPENCV_FISHEYE</code>가 이 형태를 사용한다.</p>
 $$r(\theta)=\theta+k_1\theta^3+k_2\theta^5+k_3\theta^7+k_4\theta^9$$
 <p>$k_i=0$이면 equidistant이다. $r(-\theta)=-r(\theta)$를 만족해야 하므로 홀수차 항만 사용한다. 9절의 Brown-Conrady 계수와 기호는 같으나 의미가 다르므로 서로 대체할 수 없다.</p>
-<p>역투영에서는 $r(\theta)=r_{\text{obs}}$를 만족하는 $\theta$를 구한다. $r_{\text{obs}}$는 관측된 반지름이다. 일반적으로 Newton법을 사용한다. 이미지에서의 방향각을 $\varphi$라 하면 ray 방향은 다음과 같다.</p>
+<p>Unprojection에서는 $r(\theta)=r_{\text{obs}}$를 만족하는 $\theta$를 구한다. $r_{\text{obs}}$는 관측된 반지름이다. 일반적으로 Newton법을 사용한다. 이미지에서의 방향각을 $\varphi$라 하면 ray 방향은 다음과 같다.</p>
 $$d=(\sin\theta\cos\varphi,\ \sin\theta\sin\varphi,\ \cos\theta)$$
 <h3>구면 기반 모델</h3>
 <p>UCM, EUCM, Double Sphere(DS)는 점을 단위구에 투영한 뒤 중심을 이동한 pinhole로 다시 투영하는 계열의 모델이다. UCM은 $d=\sqrt{X^2+Y^2+Z^2}$일 때 다음과 같다.</p>
 $$u=f_x\frac{X}{\alpha d+(1-\alpha)Z}+c_x,\qquad v=f_y\frac{Y}{\alpha d+(1-\alpha)Z}+c_y$$
-<p>$\alpha=0$이면 pinhole과 같다. EUCM은 파라미터 하나를 추가하고, DS는 구를 두 개 사용한다. 투영과 역투영이 모두 닫힌 형태이므로 반복 계산이 필요 없다.</p>
+<p>$\alpha=0$이면 pinhole과 같다. EUCM은 파라미터 하나를 추가하고, DS는 구를 두 개 사용한다. 투영과 unprojection이 모두 닫힌 형태이므로 반복 계산이 필요 없다.</p>
 <h3>Circular와 full-frame</h3>
 <figure>
 <img src="https://upload.wikimedia.org/wikipedia/commons/8/8c/Sigma_4.5mm_F2.8_EX_DC_01.jpg" width="280" loading="lazy" alt="앞 유리가 볼록한 원형 fisheye 렌즈">
@@ -497,11 +497,11 @@ $$u=f_x\frac{X}{\alpha d+(1-\alpha)Z}+c_x,\qquad v=f_y\frac{Y}{\alpha d+(1-\alph
 </table></div>
 
 <h2 id="s11">11. Pinhole / fisheye 비교 데모</h2>
-<p>한 변이 2인 정육면체를 640×480 이미지에 투영한다. 주점은 $(320,240)$이다.</p>
+<p>한 변이 2인 정육면체를 640×480 이미지에 투영한다. Principal point는 $(320,240)$이다.</p>
 <div class="demo" id="demo">
 <div class="mode"><label><input type="radio" name="m" value="p" checked> Pinhole</label><label><input type="radio" name="m" value="f"> Fisheye (equidistant)</label></div>
 <canvas width="1280" height="960" role="img" aria-label="선택한 카메라 모델로 투영한 정육면체와 바닥 격자"></canvas>
-<label>초점거리 f (px)<input type="range" id="df" min="120" max="900" value="400"><output></output></label>
+<label>focal length f (px)<input type="range" id="df" min="120" max="900" value="400"><output></output></label>
 <label>회전 (도)<input type="range" id="da" min="-90" max="90" value="25"><output></output></label>
 <label>물체까지 거리<input type="range" id="dz" min="1.6" max="10" step="0.1" value="3.2"><output></output></label>
 <label>옆으로 이동<input type="range" id="dx" min="-6" max="6" step="0.1" value="0"><output></output></label>
@@ -518,7 +518,7 @@ $$u=f_x\frac{X}{\alpha d+(1-\alpha)Z}+c_x,\qquad v=f_y\frac{Y}{\alpha d+(1-\alph
 <ol>
 <li>체커보드를 여러 각도와 위치에서 촬영한다.</li>
 <li>모서리를 서브픽셀 정밀도로 검출한다.</li>
-<li>초기값을 구한 뒤 재투영 오차(reprojection error)를 최소화한다.</li>
+<li>초기값을 구한 뒤 reprojection error를 최소화한다.</li>
 </ol>
 $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i,j}\bigl\lVert \underbrace{p_{ij}}_{\text{찾은 모서리}}-\underbrace{\pi(K,k,R_i,t_i,X_j)}_{\text{모델이 예측한 위치}}\bigr\rVert^2$$
 <p>평면 한 장은 $K$에 제약 2개를 준다. $K$의 미지수는 5개이므로 서로 다른 각도의 이미지가 최소 3장 필요하다. 실제로는 10~30장을 사용한다.</p>
@@ -549,7 +549,7 @@ rms, K, D, rvecs, tvecs = cv2.fisheye.calibrate(
     gray.shape[::-1], K, D, flags=flags)</code></pre>
 <p>촬영 시 주의사항:</p>
 <ul>
-<li>보드를 기울여 촬영한다. 정면 이미지만으로는 초점거리와 거리를 구분할 수 없다.</li>
+<li>보드를 기울여 촬영한다. 정면 이미지만으로는 focal length와 거리를 구분할 수 없다.</li>
 <li>보드가 이미지의 가장자리와 모서리까지 포함되도록 촬영한다. 해당 영역의 데이터가 없으면 왜곡 계수 추정이 부정확하다.</li>
 <li>초점과 줌을 고정하고 평평한 보드를 사용한다.</li>
 <li>캘리브레이션에 쓰지 않은 이미지를 undistort하여 직선이 유지되는지 확인한다.</li>
@@ -558,7 +558,7 @@ rms, K, D, rvecs, tvecs = cv2.fisheye.calibrate(
 <h2 id="s13">13. Undistortion</h2>
 <p>Undistortion은 왜곡된 이미지를 pinhole 이미지로 변환하는 과정이다. 결과 이미지의 각 픽셀에 대응하는 원본 위치를 계산하는 inverse warping을 사용한다.</p>
 <ol>
-<li>결과 이미지의 픽셀을 새 내부 파라미터 $K'$로 역투영하여 ray를 구한다.</li>
+<li>결과 이미지의 픽셀을 새 intrinsic $K'$로 unproject하여 ray를 구한다.</li>
 <li>ray를 원래 카메라 모델로 투영하여 원본 이미지의 위치를 구한다.</li>
 <li>원본 이미지에서 해당 위치의 값을 보간한다.</li>
 </ol>
@@ -587,7 +587,7 @@ out = cv2.remap(img, m1, m2, cv2.INTER_LINEAR)
 </ul>
 
 <h2 id="s14">14. 두 카메라의 기하 (epipolar geometry)</h2>
-<p>서로 다른 위치에서 같은 점을 관측하면 두 ray의 교점으로 3D 위치를 구할 수 있다. 이를 삼각측량(triangulation)이라 한다.</p>
+<p>서로 다른 위치에서 같은 점을 관측하면 두 ray의 교점으로 3D 위치를 구할 수 있다. 이를 triangulation이라 한다.</p>
 <figure>
 <img src="https://upload.wikimedia.org/wikipedia/commons/1/14/Epipolar_geometry.svg" width="520" loading="lazy" alt="두 카메라 중심과 3D 점이 만드는 epipolar 평면과 epipolar line">
 <figcaption>왼쪽 픽셀 $X_L$에 대응하는 3D 점의 후보($X, X_1, X_2, X_3$)는 오른쪽 이미지에서 epipolar line(빨간색) 위에 투영된다. <span class="credit">그림: <a href="https://commons.wikimedia.org/wiki/File:Epipolar_geometry.svg">Arne Nordmann</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></span></figcaption>
@@ -597,11 +597,11 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <p>$[t]_\times$는 외적을 나타내는 행렬, $E$는 essential matrix이다. 이 식은 $d_2$, $Rd_1$, $t$가 한 평면에 있다는 조건이다. Pinhole의 픽셀 좌표에서는 fundamental matrix $F=K_2^{-\top}EK_1^{-1}$를 사용한다.</p>
 <p>Fisheye에서는 epipolar line이 곡선이 되므로 $F$를 사용할 수 없다. Ray 방향에 대한 $d_2^\top E\,d_1=0$은 그대로 성립한다.</p>
 <h3>관련 개념</h3>
-<p>SfM과 bundle adjustment는 <a href="../sfm/">SfM and COLMAP</a>, 카메라 자세의 계산은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
+<p>SfM과 bundle adjustment는 <a href="../3d-reconstruction/">3D Reconstruction</a>, 카메라 자세의 계산은 <a href="../se3/">SE(3)</a>에서 다룬다.</p>
 <ul>
 <li>Stereo: 정렬된 두 카메라에서 $Z=fB/\text{disparity}$이다. $B$는 두 카메라 사이의 거리(baseline)이다.</li>
 <li>PnP: 3D 점과 픽셀의 대응에서 카메라 자세 $[R\mid t]$를 구한다.</li>
-<li>SfM, bundle adjustment: 여러 이미지에서 카메라 파라미터와 3D 점을 함께 추정한다. 전체 재투영 오차를 최소화한다. 대표적인 구현은 COLMAP이다.</li>
+<li>SfM, bundle adjustment: 여러 이미지에서 카메라 파라미터와 3D 점을 함께 추정한다. 전체 reprojection error를 최소화한다. 대표적인 구현은 COLMAP이다.</li>
 <li>스케일 모호성: 장면과 카메라 이동을 같은 비율로 키우면 이미지가 같으므로, 이미지만으로는 절대 크기를 결정할 수 없다. 길이를 아는 물체, baseline, IMU 등의 추가 정보가 필요하다.</li>
 </ul>
 
@@ -618,26 +618,26 @@ $$d_2^\top E\,d_1=0,\qquad E=[t]_\times R$$
 <div class="scroll"><table>
 <tr><th>상황</th><th>모델</th></tr>
 <tr><td>이미 undistort한 이미지</td><td><code>SIMPLE_PINHOLE</code>, <code>PINHOLE</code></td></tr>
-<tr><td>내부 파라미터를 모르는 일반 사진</td><td><code>SIMPLE_RADIAL</code>, <code>RADIAL</code></td></tr>
+<tr><td>Intrinsic을 모르는 일반 사진</td><td><code>SIMPLE_RADIAL</code>, <code>RADIAL</code></td></tr>
 <tr><td>캘리브레이션 값을 아는 일반 카메라</td><td><code>OPENCV</code>, <code>FULL_OPENCV</code></td></tr>
 <tr><td>Fisheye</td><td><code>OPENCV_FISHEYE</code>, <code>RADIAL_FISHEYE</code> 등</td></tr>
 </table></div>
 
 <h2 id="s16">16. NumPy 구현</h2>
-<p>투영과 역투영의 NumPy 구현이다. 파일: <a href="camera_demo.py">camera_demo.py</a>. 두 투영 함수의 출력은 <code>cv2.projectPoints</code>, <code>cv2.fisheye.projectPoints</code>와 일치한다.</p>
+<p>투영과 unprojection의 NumPy 구현이다. 파일: <a href="camera_demo.py">camera_demo.py</a>. 두 투영 함수의 출력은 <code>cv2.projectPoints</code>, <code>cv2.fisheye.projectPoints</code>와 일치한다.</p>
 <pre><code>import numpy as np
 
 # 1. 정육면체의 꼭짓점 8개 (월드 좌표, 한 변 2)
 X_w = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
 
-# 2. 외부 파라미터: y축으로 25도 돌리고, 물체를 카메라 앞 4만큼에 둔다
+# 2. extrinsic: y축으로 25도 돌리고, 물체를 카메라 앞 4만큼에 둔다
 a = np.deg2rad(25)
 R = np.array([[ np.cos(a), 0, np.sin(a)],
               [ 0,         1, 0        ],
               [-np.sin(a), 0, np.cos(a)]])
 t = np.array([0, 0, 4.0])
 
-# 3. 내부 파라미터
+# 3. intrinsic
 K = np.array([[500, 0, 320],
               [0, 500, 240],
               [0,   0,   1.0]])
@@ -670,7 +670,7 @@ print("왕복 오차:", np.abs(unproject_pinhole(uv, depth, K, R, t) - X_w).max(
 <ol>
 <li><code>t</code>를 변경하고 카메라 위치 $C=-R^\top t$를 계산한다.</li>
 <li>정육면체의 모서리를 여러 점으로 나눠 투영하고 fisheye에서 휘는지 확인한다.</li>
-<li>Fisheye 역투영을 구현한다. $k=0$이면 $\theta=r$이고, 그 외에는 Newton법을 사용한다.</li>
+<li>Fisheye unprojection을 구현한다. $k=0$이면 $\theta=r$이고, 그 외에는 Newton법을 사용한다.</li>
 </ol>
 
 <h2 id="s17">17. 자주 발생하는 오류</h2>
@@ -708,7 +708,7 @@ print("왕복 오차:", np.abs(unproject_pinhole(uv, depth, K, R, t) - X_w).max(
 <li>R. Hartley, A. Zisserman, <i>Multiple View Geometry in Computer Vision</i>, 2nd ed., 2004. 교과서</li>
 <li>Z. Zhang, "A Flexible New Technique for Camera Calibration," <i>TPAMI</i>, 2000. 체커보드 캘리브레이션</li>
 <li>J. Kannala, S. Brandt, <a href="https://users.aalto.fi/~kannalj1/publications/icpr2004.pdf">"A Generic Camera Calibration Method for Fish-Eye Lenses,"</a> ICPR 2004</li>
-<li>V. Usenko, N. Demmel, D. Cremers, <a href="https://arxiv.org/abs/1807.08957">"The Double Sphere Camera Model,"</a> 3DV 2018. UCM, EUCM, KB, DS의 투영 및 역투영식</li>
+<li>V. Usenko, N. Demmel, D. Cremers, <a href="https://arxiv.org/abs/1807.08957">"The Double Sphere Camera Model,"</a> 3DV 2018. UCM, EUCM, KB, DS의 투영 및 unprojection식</li>
 <li><a href="https://arxiv.org/abs/2205.13281">Surround-view Fisheye Camera Perception for Automated Driving</a>. Fisheye 비전 서베이</li>
 <li><a href="https://arxiv.org/abs/2409.04751">Fisheye-GS</a>, <a href="https://arxiv.org/abs/2412.12507">3DGUT</a>. Fisheye를 위한 3DGS</li>
 <li><a href="https://docs.opencv.org/4.x/db/d58/group__calib3d__fisheye.html">OpenCV fisheye 문서</a>, <a href="https://colmap.github.io/cameras.html">COLMAP 카메라 모델 문서</a></li>

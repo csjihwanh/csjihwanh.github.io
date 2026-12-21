@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SE(3) - Jihwan Hong</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
-<link rel="stylesheet" href="../style.css?v=2">
+<link rel="stylesheet" href="../style.css?v=3">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
 </head>
@@ -22,14 +22,14 @@
 <li><a href="#s2">좌표계 표기</a></li>
 <li><a href="#s3">회전의 표현</a></li>
 <li><a href="#s4">Lie group과 Lie algebra</a></li>
-<li><a href="#s5">SO(3)의 지수사상과 로그사상</a></li>
-<li><a href="#s6">SE(3)의 지수사상과 로그사상</a></li>
+<li><a href="#s5">SO(3)의 exponential map과 logarithm map</a></li>
+<li><a href="#s6">SE(3)의 exponential map과 logarithm map</a></li>
 <li><a href="#s7">Adjoint</a></li>
-<li><a href="#s8">섭동과 미분</a></li>
+<li><a href="#s8">Perturbation과 미분</a></li>
 <li><a href="#s9">자세 최적화</a></li>
 <li><a href="#s10">보간과 평균</a></li>
 <li><a href="#s11">자세 오차의 측정</a></li>
-<li><a href="#s12">관련된 변환군</a></li>
+<li><a href="#s12">관련된 transformation group</a></li>
 <li><a href="#s13">딥러닝에서의 사용</a></li>
 <li><a href="#s14">NumPy 구현</a></li>
 <li><a href="#s15">자주 발생하는 오류</a></li>
@@ -43,13 +43,13 @@ $$SO(3)=\{R\in\mathbb{R}^{3\times3}\mid R^\top R=I,\ \det R=1\}$$
 <p>$R^\top R$의 원소는 $R$의 열끼리의 내적이다. 열의 길이가 1이고 서로 수직이면 $R^\top R=I$이며, 따라서 $R^{-1}=R^\top$이다. 이 조건은 독립된 식 6개(길이 3, 수직 3)이므로 자유도는 $9-6=3$이다. $\det R=1$은 $\pm1$ 중 하나를 고르는 조건이므로 자유도를 줄이지 않는다. 자세한 설명은 <a href="../camera-models/#s5">Camera Models 5절</a>에 있다.</p>
 <p>SE(3)(special Euclidean group)는 회전 $R$과 이동 $t$를 묶은 $4\times4$ 행렬의 집합이다.</p>
 $$SE(3)=\left\{T=\begin{bmatrix}R&t\\0&1\end{bmatrix}\ \middle|\ R\in SO(3),\ t\in\mathbb{R}^3\right\}$$
-<p>점 $p$에 적용하면 $Rp+t$이다. 동차좌표로는 $T\,[p;1]$이다. 방향 벡터는 마지막 성분을 0으로 두며 이동의 영향을 받지 않는다. 자유도는 회전 3, 이동 3으로 6이다.</p>
-<h3>군의 성질</h3>
+<p>점 $p$에 적용하면 $Rp+t$이다. Homogeneous coordinates로는 $T\,[p;1]$이다. 방향 벡터는 마지막 성분을 0으로 두며 이동의 영향을 받지 않는다. 자유도는 회전 3, 이동 3으로 6이다.</p>
+<h3>Group의 성질</h3>
 <div class="scroll"><table>
 <tr><th>성질</th><th>식</th></tr>
 <tr><td>합성</td><td>$T_1T_2=\begin{bmatrix}R_1R_2&R_1t_2+t_1\\0&1\end{bmatrix}\in SE(3)$</td></tr>
-<tr><td>항등원</td><td>$I_4$</td></tr>
-<tr><td>역원</td><td>$T^{-1}=\begin{bmatrix}R^\top&-R^\top t\\0&1\end{bmatrix}$</td></tr>
+<tr><td>Identity</td><td>$I_4$</td></tr>
+<tr><td>Inverse</td><td>$T^{-1}=\begin{bmatrix}R^\top&-R^\top t\\0&1\end{bmatrix}$</td></tr>
 <tr><td>결합법칙</td><td>$(T_1T_2)T_3=T_1(T_2T_3)$</td></tr>
 </table></div>
 <p>교환법칙은 성립하지 않는다($T_1T_2\ne T_2T_1$). 합성의 이동 성분 $R_1t_2+t_1$에는 회전이 포함되므로 회전과 이동은 독립적으로 합성되지 않는다.</p>
@@ -92,26 +92,26 @@ $$p_a=T_{ab}\,p_b,\qquad T_{ac}=T_{ab}T_{bc},\qquad T_{ba}=T_{ab}^{-1}$$
 <tr><td>회전 행렬</td><td>9</td><td>합성과 적용이 행렬 곱</td><td>제약 6개. 반복 연산에서 직교성이 깨짐</td></tr>
 <tr><td>Euler angle</td><td>3</td><td>값을 해석하기 쉬움</td><td>gimbal lock. 회전 순서의 약속이 12가지</td></tr>
 <tr><td>Axis-angle $\phi=\theta a$</td><td>3</td><td>제약 없음. Lie algebra와 같음</td><td>합성이 복잡함. $\theta=\pi$에서 불연속</td></tr>
-<tr><td>단위 쿼터니언</td><td>4</td><td>합성이 빠르고 보간이 쉬움</td><td>$q$와 $-q$가 같은 회전</td></tr>
+<tr><td>단위 quaternion</td><td>4</td><td>합성이 빠르고 보간이 쉬움</td><td>$q$와 $-q$가 같은 회전</td></tr>
 <tr><td>6D (행렬의 두 열)</td><td>6</td><td>연속</td><td>직교화 필요</td></tr>
 </table></div>
-<h3>쿼터니언</h3>
+<h3>Quaternion</h3>
 <p>축 $a$에 대한 각도 $\theta$의 회전은 다음과 같다.</p>
 $$q=(w,\,x,y,z)=\left(\cos\tfrac{\theta}{2},\ a\sin\tfrac{\theta}{2}\right),\qquad\lVert q\rVert=1$$
 <p>저장 순서는 라이브러리마다 다르다. Eigen의 생성자, COLMAP, PyTorch3D는 $(w,x,y,z)$, SciPy와 ROS는 $(x,y,z,w)$를 사용한다.</p>
 <h3>Gimbal lock</h3>
 <p>Euler angle에서 가운데 회전각이 특정 값(예: ZYX 순서의 pitch $\pm90^\circ$)이면 첫 번째와 세 번째 축이 일치한다. 이때 자유도 하나를 잃고 각도가 유일하게 결정되지 않는다.</p>
 <h3>연속성</h3>
-<p>3차원 회전을 4개 이하의 실수로 표현하면 회전에서 표현으로 가는 연속인 사상이 존재하지 않는다(Zhou et al., 2019). 신경망이 회전을 출력할 때 비슷한 회전의 정답이 멀리 떨어지는 구간이 생긴다. 이를 피하기 위해 6D 또는 9D 표현을 사용한다.</p>
+<p>3차원 회전을 4개 이하의 실수로 표현하면 회전에서 표현으로 가는 연속인 map이 존재하지 않는다(Zhou et al., 2019). 신경망이 회전을 출력할 때 비슷한 회전의 정답이 멀리 떨어지는 구간이 생긴다. 이를 피하기 위해 6D 또는 9D 표현을 사용한다.</p>
 <ul>
 <li>6D: 벡터 두 개를 출력하고 Gram-Schmidt로 직교화한 뒤 외적으로 세 번째 열을 구한다.</li>
 <li>9D: $3\times3$ 행렬 $M$을 출력하고 SVD로 가장 가까운 회전을 구한다. $M=U\Sigma V^\top$이면 $R=U\,\mathrm{diag}(1,1,\det(UV^\top))\,V^\top$이다.</li>
 </ul>
 
 <h2 id="s4">4. Lie group과 Lie algebra</h2>
-<p>SO(3)와 SE(3)는 군이면서 매끄러운 다양체(manifold)이다. 이런 군을 Lie group이라 한다. 항등원에서의 접공간(tangent space)을 Lie algebra라 하며 $\mathfrak{so}(3)$, $\mathfrak{se}(3)$로 쓴다. 접공간은 벡터 공간이므로 덧셈, 평균, 미분을 적용할 수 있다.</p>
+<p>SO(3)와 SE(3)는 group이면서 매끄러운 manifold이다. 이를 Lie group이라 한다. Identity에서의 tangent space를 Lie algebra라 하며 $\mathfrak{so}(3)$, $\mathfrak{se}(3)$로 쓴다. Tangent space는 벡터 공간이므로 덧셈, 평균, 미분을 적용할 수 있다.</p>
 <figure class="scroll">
-<svg viewBox="0 0 640 335" width="640" style="min-width:560px" role="img" aria-label="항등원에서의 접공간과 지수사상" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
+<svg viewBox="0 0 640 335" width="640" style="min-width:560px" role="img" aria-label="identity에서의 tangent space와 exponential map" font-family="'Times New Roman',Times,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',serif" font-size="15">
 <circle cx="250" cy="170" r="130" fill="none" stroke="#333" stroke-width="1.5"/>
 <line x1="380.0" y1="10.0" x2="380.0" y2="325.0" stroke="#999" stroke-width="1.3" />
 <line x1="380.0" y1="170.0" x2="380.0" y2="26.5" stroke="#0073e6" stroke-width="3" /><path d="M380.0 20.5L376.7 28.9L383.3 28.9Z" fill="#0073e6"/>
@@ -119,38 +119,38 @@ $$q=(w,\,x,y,z)=\left(\cos\tfrac{\theta}{2},\ a\sin\tfrac{\theta}{2}\right),\qqu
 <circle cx="380" cy="170" r="5"/>
 <circle cx="303.1" cy="51.3" r="5" fill="#d1495b"/>
 <line x1="374.0" y1="22.5" x2="318.6" y2="46.9" stroke="#777" stroke-width="1.2" stroke-dasharray="4 4"/><path d="M313.1 49.3L322.1 49.0L319.4 42.9Z" fill="#777"/>
-<text x="392.0" y="175.0" fill="#000" >항등원 I</text>
-<text x="392.0" y="25.5" fill="#0073e6" >φ (접공간의 벡터)</text>
+<text x="392.0" y="175.0" fill="#000" >identity I</text>
+<text x="392.0" y="25.5" fill="#0073e6" >φ (tangent space의 벡터)</text>
 <text x="297.1" y="77.3" fill="#d1495b" text-anchor="end">exp(φ)</text>
-<text x="250.0" y="175.0" fill="#000" text-anchor="middle">군 (곡면)</text>
-<text x="392.0" y="318.0" fill="#555" >접공간 (평면)</text>
+<text x="250.0" y="175.0" fill="#000" text-anchor="middle">group (곡면)</text>
+<text x="392.0" y="318.0" fill="#555" >tangent space (평면)</text>
 <text x="318.0" y="14.5" fill="#555" text-anchor="middle">exp</text>
 </svg>
-<figcaption>평면 회전 SO(2)의 예. 지수사상은 접공간의 벡터를 같은 길이의 호로 옮긴다.</figcaption>
+<figcaption>평면 회전 SO(2)의 예. Exponential map은 tangent space의 벡터를 같은 길이의 호로 옮긴다.</figcaption>
 </figure>
 <h3>$\mathfrak{so}(3)$의 형태</h3>
-<p>$R(0)=I$인 곡선 $R(s)$에 대해 $R(s)^\top R(s)=I$를 $s=0$에서 미분하면 $\dot R^\top+\dot R=0$이다. 따라서 접공간의 원소는 반대칭 행렬이다. 반대칭 행렬은 숫자 3개로 결정되며 벡터 $\phi$와 다음과 같이 대응한다.</p>
+<p>$R(0)=I$인 곡선 $R(s)$에 대해 $R(s)^\top R(s)=I$를 $s=0$에서 미분하면 $\dot R^\top+\dot R=0$이다. 따라서 tangent space의 원소는 skew-symmetric matrix이다. Skew-symmetric matrix는 숫자 3개로 결정되며 벡터 $\phi$와 다음과 같이 대응한다.</p>
 $$\phi^\wedge=\begin{bmatrix}0&-\phi_3&\phi_2\\\phi_3&0&-\phi_1\\-\phi_2&\phi_1&0\end{bmatrix},\qquad\phi^\wedge p=\phi\times p$$
 <p>$\wedge$(hat)은 벡터를 행렬로, $\vee$(vee)는 행렬을 벡터로 바꾸는 연산이다. $\phi^\wedge$는 $[\phi]_\times$로도 쓴다.</p>
 
-<h2 id="s5">5. SO(3)의 지수사상과 로그사상</h2>
+<h2 id="s5">5. SO(3)의 exponential map과 logarithm map</h2>
 <p>일정한 각속도 $\phi$로 회전하는 물체는 $\dot R=\phi^\wedge R$을 만족한다. 단위 시간 후의 회전은 행렬 지수 $R=\exp(\phi^\wedge)$이다. $\theta=\lVert\phi\rVert$라 하면 $(\phi^\wedge)^3=-\theta^2\phi^\wedge$이므로 급수가 다음과 같이 정리된다(Rodrigues 공식).</p>
 $$\exp(\phi^\wedge)=I+\frac{\sin\theta}{\theta}\phi^\wedge+\frac{1-\cos\theta}{\theta^2}(\phi^\wedge)^2$$
-<p>$\phi$의 방향은 회전축, 크기는 회전각이다. 로그사상은 그 역이다.</p>
+<p>$\phi$의 방향은 회전축, 크기는 회전각이다. Logarithm map은 그 역이다.</p>
 $$\theta=\arccos\frac{\operatorname{tr}R-1}{2},\qquad\phi^\wedge=\frac{\theta}{2\sin\theta}(R-R^\top)$$
 <h3>수치 계산</h3>
 <ul>
 <li>$\theta\approx0$: $\sin\theta/\theta$가 $0/0$이 된다. Taylor 전개 $1-\theta^2/6$을 사용한다.</li>
-<li>$\theta\approx\pi$: $R-R^\top\approx0$이 되어 위 식을 사용할 수 없다. 쿼터니언으로 변환한 뒤 $\phi$를 구한다.</li>
+<li>$\theta\approx\pi$: $R-R^\top\approx0$이 되어 위 식을 사용할 수 없다. Quaternion으로 변환한 뒤 $\phi$를 구한다.</li>
 <li>$\arccos$의 입력은 $[-1,1]$로 제한한다. $\pm1$에서 기울기가 발산하므로 손실 함수에 사용할 때 주의한다.</li>
 </ul>
 <p>$\exp$는 일대일이 아니다. $\theta$와 $\theta+2\pi$는 같은 회전이다. $\lVert\phi\rVert<\pi$로 제한하면 $\phi$가 유일하고, $\theta=\pi$에서는 $\phi$와 $-\phi$가 같은 회전이다.</p>
 
-<h2 id="s6">6. SE(3)의 지수사상과 로그사상</h2>
+<h2 id="s6">6. SE(3)의 exponential map과 logarithm map</h2>
 <p>$\mathfrak{se}(3)$의 원소는 이동 성분 $\rho$와 회전 성분 $\phi$로 구성된 6차원 벡터 $\xi$에 대응한다. Twist라고도 한다.</p>
 $$\xi=\begin{bmatrix}\rho\\\phi\end{bmatrix}\in\mathbb{R}^6,\qquad\xi^\wedge=\begin{bmatrix}\phi^\wedge&\rho\\0&0\end{bmatrix}$$
 $$\exp(\xi^\wedge)=\begin{bmatrix}\exp(\phi^\wedge)&V\rho\\0&1\end{bmatrix},\qquad V=I+\frac{1-\cos\theta}{\theta^2}\phi^\wedge+\frac{\theta-\sin\theta}{\theta^3}(\phi^\wedge)^2$$
-<p>로그사상은 $\phi=\log(R)^\vee$, $\rho=V^{-1}t$이다. $V$의 역행렬은 다음과 같다.</p>
+<p>Logarithm map은 $\phi=\log(R)^\vee$, $\rho=V^{-1}t$이다. $V$의 역행렬은 다음과 같다.</p>
 $$V^{-1}=I-\frac12\phi^\wedge+\left(\frac{1}{\theta^2}-\frac{1+\cos\theta}{2\theta\sin\theta}\right)(\phi^\wedge)^2$$
 <p>$\rho$는 이동 $t$와 다르다. 회전하면서 $\rho$ 방향으로 이동하면 경로가 휘므로 도착 위치는 $t=V\rho$이다. $\phi=0$이면 $V=I$이고 $\rho=t$이다.</p>
 <p>예: $\rho=(1,0,0)$, $\phi=(0,0,\pi/2)$이면 $t=(2/\pi,\,2/\pi,\,0)\approx(0.637,\,0.637,\,0)$이다. 90° 회전하면서 길이 1의 원호를 따라 이동한 결과이다.</p>
@@ -163,13 +163,13 @@ $$V^{-1}=I-\frac12\phi^\wedge+\left(\frac{1}{\theta^2}-\frac{1+\cos\theta}{2\the
 $$T\exp(\xi^\wedge)\,T^{-1}=\exp\!\big((\mathrm{Ad}_T\,\xi)^\wedge\big),\qquad\mathrm{Ad}_T=\begin{bmatrix}R&t^\wedge R\\0&R\end{bmatrix}$$
 <p>오른쪽에 곱한 변화량을 왼쪽으로 옮길 때 사용한다.</p>
 $$T\exp(\xi^\wedge)=\exp\!\big((\mathrm{Ad}_T\,\xi)^\wedge\big)\,T$$
-<p>예를 들어 카메라 좌표의 속도를 월드 좌표의 속도로 바꾸거나, 자세의 공분산을 다른 좌표계로 옮길 때($\Sigma'=\mathrm{Ad}_T\,\Sigma\,\mathrm{Ad}_T^\top$) 사용한다. SO(3)에서는 $\mathrm{Ad}_R=R$이다.</p>
+<p>예를 들어 카메라 좌표의 속도를 월드 좌표의 속도로 바꾸거나, 자세의 covariance를 다른 좌표계로 옮길 때($\Sigma'=\mathrm{Ad}_T\,\Sigma\,\mathrm{Ad}_T^\top$) 사용한다. SO(3)에서는 $\mathrm{Ad}_R=R$이다.</p>
 
-<h2 id="s8">8. 섭동과 미분</h2>
+<h2 id="s8">8. Perturbation과 미분</h2>
 <p>SE(3)는 벡터 공간이 아니므로 $T$에 작은 값을 더해 미분할 수 없다. 대신 작은 변환 $\exp(\delta^\wedge)$를 곱하고 $\delta\in\mathbb{R}^6$에 대해 $\delta=0$에서 미분한다.</p>
 <ul>
-<li>왼쪽 섭동: $\exp(\delta^\wedge)\,T$</li>
-<li>오른쪽 섭동: $T\exp(\delta^\wedge)$</li>
+<li>왼쪽 perturbation: $\exp(\delta^\wedge)\,T$</li>
+<li>오른쪽 perturbation: $T\exp(\delta^\wedge)$</li>
 </ul>
 <p>변환된 점 $q=Rp+t$의 Jacobian은 다음과 같다.</p>
 $$\text{왼쪽: }\ \frac{\partial q}{\partial\delta}=\begin{bmatrix}I&-q^\wedge\end{bmatrix},\qquad\text{오른쪽: }\ \frac{\partial q}{\partial\delta}=\begin{bmatrix}R&-Rp^\wedge\end{bmatrix}$$
@@ -177,18 +177,18 @@ $$\text{왼쪽: }\ \frac{\partial q}{\partial\delta}=\begin{bmatrix}I&-q^\wedge\
 <h3>BCH 근사</h3>
 <p>$\exp(a^\wedge)\exp(b^\wedge)\ne\exp((a+b)^\wedge)$이다. $\delta$가 작으면 다음 근사가 성립한다.</p>
 $$\exp\!\big((\phi+\delta)^\wedge\big)\approx\exp\!\big((J_l(\phi)\,\delta)^\wedge\big)\exp(\phi^\wedge)$$
-<p>$J_l$을 left Jacobian이라 한다. SO(3)의 $J_l(\phi)$는 6절의 $V$와 같다. Right Jacobian은 $J_r(\phi)=J_l(-\phi)$이다. 매개변수 $\phi$로 직접 미분할 때 필요하며, 항등원 근처의 섭동을 사용하면 필요하지 않다.</p>
+<p>$J_l$을 left Jacobian이라 한다. SO(3)의 $J_l(\phi)$는 6절의 $V$와 같다. Right Jacobian은 $J_r(\phi)=J_l(-\phi)$이다. 매개변수 $\phi$로 직접 미분할 때 필요하며, identity 근처의 perturbation을 사용하면 필요하지 않다.</p>
 
 <h2 id="s9">9. 자세 최적화</h2>
-<p>자세에 대한 최소제곱 문제는 다음 순서로 푼다. 잔차 $r_i(T)$의 예는 재투영 오차 $\pi(K,Tp_i)-u_i$이다.</p>
+<p>자세에 대한 최소제곱 문제는 다음 순서로 푼다. Residual $r_i(T)$의 예는 reprojection error $\pi(K,Tp_i)-u_i$이다.</p>
 <ol>
-<li>현재 $T$에서 $r_i$와 섭동에 대한 Jacobian $J_i$를 계산한다.</li>
+<li>현재 $T$에서 $r_i$와 perturbation에 대한 Jacobian $J_i$를 계산한다.</li>
 <li>$\left(\sum J_i^\top J_i\right)\delta=-\sum J_i^\top r_i$를 푼다.</li>
 <li>$T\leftarrow\exp(\delta^\wedge)\,T$로 갱신한다.</li>
 <li>$\lVert\delta\rVert$가 충분히 작아질 때까지 반복한다.</li>
 </ol>
-<p>갱신 후에도 $T$는 항상 SE(3)의 원소이다. 매 반복에서 접공간을 현재 $T$에 다시 잡으므로 특이점의 영향을 받지 않는다. 왼쪽 섭동으로 구한 $\delta$는 왼쪽에 곱해야 한다.</p>
-<p>Pinhole 재투영 오차의 Jacobian은 연쇄법칙으로 구한다. $q=(x,y,z)$는 카메라 좌표의 점이다.</p>
+<p>갱신 후에도 $T$는 항상 SE(3)의 원소이다. 매 반복에서 tangent space를 현재 $T$에 다시 잡으므로 특이점의 영향을 받지 않는다. 왼쪽 perturbation으로 구한 $\delta$는 왼쪽에 곱해야 한다.</p>
+<p>Pinhole reprojection error의 Jacobian은 연쇄법칙으로 구한다. $q=(x,y,z)$는 카메라 좌표의 점이다.</p>
 $$J=\begin{bmatrix}f_x/z&0&-f_xx/z^2\\0&f_y/z&-f_yy/z^2\end{bmatrix}\begin{bmatrix}I&-q^\wedge\end{bmatrix}$$
 <h3>신경망 학습에서의 자세 최적화</h3>
 <p>NeRF나 3DGS에서 카메라 자세를 함께 최적화할 때는 기준 자세 $T_0$를 고정하고 $\exp(\delta^\wedge)\,T_0$의 $\delta$를 0으로 초기화하여 학습한다. 이동과 회전은 단위가 다르므로 학습률을 따로 설정한다.</p>
@@ -197,7 +197,7 @@ $$J=\begin{bmatrix}f_x/z&0&-f_xx/z^2\\0&f_y/z&-f_yy/z^2\end{bmatrix}\begin{bmatr
 <p>두 자세 사이의 보간은 상대 변환의 로그를 $s$배 하여 구한다.</p>
 $$T(s)=T_0\exp\!\big(s\,\log(T_0^{-1}T_1)\big),\qquad s\in[0,1]$$
 <figure>
-<img src="img/interp.png" width="680" loading="lazy" alt="회전 행렬의 선형 보간과 회전군 위의 보간 비교">
+<img src="img/interp.png" width="680" loading="lazy" alt="회전 행렬의 선형 보간과 SO(3) 위의 보간 비교">
 <figcaption>0°에서 150°까지의 보간. 행렬 원소를 선형 보간하면 크기가 줄어든다. 빨간 선은 같은 꼭짓점을 나타낸다.</figcaption>
 </figure>
 <p>회전은 SLERP, 이동은 선형으로 따로 보간하는 방법도 사용한다. 경로가 다르다.</p>
@@ -206,7 +206,7 @@ $$T(s)=T_0\exp\!\big(s\,\log(T_0^{-1}T_1)\big),\qquad s\in[0,1]$$
 <figcaption>160° 회전과 이동을 포함한 두 자세의 보간. SE(3) 보간은 나선, 분리 보간은 직선 경로이다.</figcaption>
 </figure>
 <p>카메라 경로를 만들 때는 이동 경로가 직선인 분리 보간을 많이 사용한다. SE(3) 보간은 일정한 속도의 강체 운동을 가정하는 경우에 적합하다.</p>
-<p>회전의 평균은 행렬 평균을 SVD로 직교화하거나, 접공간에서 평균을 구하고 갱신하는 과정을 반복하여 구한다. 쿼터니언을 평균할 때는 부호를 먼저 통일한다.</p>
+<p>회전의 평균은 행렬 평균을 SVD로 직교화하거나, tangent space에서 평균을 구하고 갱신하는 과정을 반복하여 구한다. Quaternion을 평균할 때는 부호를 먼저 통일한다.</p>
 
 <h2 id="s11">11. 자세 오차의 측정</h2>
 <p>회전 오차는 상대 회전의 각도로 측정한다.</p>
@@ -219,11 +219,11 @@ $$e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R)-1}{2}$$
 <tr><td>ATE</td><td>전체 궤적을 정답에 정렬한 뒤 카메라 위치의 RMSE</td></tr>
 <tr><td>RPE</td><td>일정 간격의 상대 자세 오차. 누적 오차를 측정</td></tr>
 </table></div>
-<p>회전(rad)과 이동(m)은 단위가 다르다. SE(3)에는 왼쪽 곱과 오른쪽 곱 모두에 불변인 거리가 존재하지 않는다. 두 오차를 하나로 합치려면 가중치를 정해야 하며, 결과는 가중치에 따라 달라진다. 재투영 오차를 사용하면 단위가 픽셀로 통일된다.</p>
+<p>회전(rad)과 이동(m)은 단위가 다르다. SE(3)에는 왼쪽 곱과 오른쪽 곱 모두에 불변인 거리가 존재하지 않는다. 두 오차를 하나로 합치려면 가중치를 정해야 하며, 결과는 가중치에 따라 달라진다. Reprojection error를 사용하면 단위가 픽셀로 통일된다.</p>
 
-<h2 id="s12">12. 관련된 변환군</h2>
+<h2 id="s12">12. 관련된 transformation group</h2>
 <div class="scroll"><table>
-<tr><th>군</th><th>행렬</th><th>자유도</th><th>보존하는 성질</th></tr>
+<tr><th>Group</th><th>행렬</th><th>자유도</th><th>보존하는 성질</th></tr>
 <tr><td>SO(3)</td><td>$R$</td><td>3</td><td>원점, 길이, 각도</td></tr>
 <tr><td>SE(3)</td><td>$\begin{bmatrix}R&t\\0&1\end{bmatrix}$</td><td>6</td><td>길이, 각도</td></tr>
 <tr><td>Sim(3)</td><td>$\begin{bmatrix}sR&t\\0&1\end{bmatrix}$</td><td>7</td><td>각도, 길이의 비</td></tr>
@@ -233,24 +233,24 @@ $$e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R)-1}{2}$$
 <ul>
 <li>단안 SLAM과 SfM은 스케일을 결정할 수 없으므로 궤적 정렬과 loop closure에 Sim(3)를 사용한다.</li>
 <li>두 점 집합 사이의 SE(3), Sim(3)는 대응이 주어지면 SVD로 한 번에 구한다(Umeyama).</li>
-<li>내부 파라미터를 모르면 복원 결과에 SL(4)의 모호성이 남는다. <a href="../dust3r/">DUSt3R, MASt3R, VGGT</a> 13절에서 다룬다.</li>
+<li>Intrinsic을 모르면 복원 결과에 SL(4)의 모호성이 남는다. <a href="../3d-reconstruction/#s26">3D Reconstruction</a> 26절에서 다룬다.</li>
 </ul>
 <h3>Gauge freedom</h3>
-<p>모든 카메라와 점에 같은 변환을 적용해도 재투영 오차는 변하지 않는다. 자유도는 SE(3)의 6이며 스케일을 모르면 7이다. Bundle adjustment에서는 첫 카메라를 고정하거나 정규화 항을 추가하여 이 자유도를 제거한다.</p>
+<p>모든 카메라와 점에 같은 변환을 적용해도 reprojection error는 변하지 않는다. 자유도는 SE(3)의 6이며 스케일을 모르면 7이다. Bundle adjustment에서는 첫 카메라를 고정하거나 정규화 항을 추가하여 이 자유도를 제거한다.</p>
 
 <h2 id="s13">13. 딥러닝에서의 사용</h2>
 <div class="scroll"><table>
 <tr><th>사용</th><th>내용</th></tr>
-<tr><td>자세 회귀</td><td>VGGT는 쿼터니언, 이동, 시야각을 출력한다. π³는 9D 회전을 출력하고 SVD로 직교화한다.</td></tr>
+<tr><td>자세 회귀</td><td>VGGT는 quaternion, 이동, 시야각을 출력한다. π³는 9D 회전을 출력하고 SVD로 직교화한다.</td></tr>
 <tr><td>자세의 간접 표현</td><td>픽셀별 ray의 원점과 방향을 출력하고 자세를 나중에 계산한다(Depth Anything 3).</td></tr>
 <tr><td>카메라 조건 생성 모델</td><td>자세를 Plücker 좌표 $(o\times d,\,d)$로 변환하여 입력한다. 첫 프레임에 대한 상대 자세를 사용하여 월드 좌표의 선택에 의존하지 않도록 한다.</td></tr>
 <tr><td>로봇 제어</td><td>End-effector의 목표를 상대 자세 $T_{t}^{-1}T_{t+1}$로 출력한다.</td></tr>
 <tr><td>SE(3) equivariance</td><td>입력에 $T$를 적용하면 출력에도 $T$가 적용되도록 구조를 설계한다. 분자와 단백질 구조 예측에 사용한다.</td></tr>
 </table></div>
-<p>회전 손실로는 geodesic 각도 또는 $\lVert\hat R-R\rVert_F$를 사용한다. 두 값은 $\lVert\hat R-R\rVert_F=2\sqrt2\,\sin(e_R/2)$로 대응한다. Frobenius norm은 $\arccos$를 포함하지 않아 기울기가 안정적이다. 쿼터니언에 L2 손실을 적용할 때는 $q$와 $-q$ 중 가까운 쪽을 사용한다.</p>
+<p>회전 손실로는 geodesic 각도 또는 $\lVert\hat R-R\rVert_F$를 사용한다. 두 값은 $\lVert\hat R-R\rVert_F=2\sqrt2\,\sin(e_R/2)$로 대응한다. Frobenius norm은 $\arccos$를 포함하지 않아 기울기가 안정적이다. Quaternion에 L2 손실을 적용할 때는 $q$와 $-q$ 중 가까운 쪽을 사용한다.</p>
 
 <h2 id="s14">14. NumPy 구현</h2>
-<p>지수사상, 로그사상, adjoint, 보간, 자세 최적화의 구현이다. 파일: <a href="se3_demo.py">se3_demo.py</a>. 지수사상은 <code>scipy.linalg.expm</code>과 일치하며, Jacobian은 수치 미분으로 검증했다.</p>
+<p>Exponential map, logarithm map, adjoint, 보간, 자세 최적화의 구현이다. 파일: <a href="se3_demo.py">se3_demo.py</a>. Exponential map은 <code>scipy.linalg.expm</code>과 일치하며, Jacobian은 수치 미분으로 검증했다.</p>
 <pre><code>import numpy as np
 
 def hat(w):
@@ -264,7 +264,7 @@ def so3_exp(phi):
     return np.eye(3) + np.sin(th) / th * W + (1 - np.cos(th)) / th**2 * W @ W
 
 def so3_log(R):
-    # 쿼터니언을 거치면 회전각 0과 pi 근처에서도 안정적이다
+    # quaternion을 거치면 회전각 0과 pi 근처에서도 안정적이다
     K = np.array([
         [R[0,0]-R[1,1]-R[2,2], R[0,1]+R[1,0], R[0,2]+R[2,0], R[2,1]-R[1,2]],
         [R[0,1]+R[1,0], R[1,1]-R[0,0]-R[2,2], R[1,2]+R[2,1], R[0,2]-R[2,0]],
@@ -307,7 +307,7 @@ def interpolate(T0, T1, s):
     return T0 @ se3_exp(s * se3_log(se3_inv(T0) @ T1))
 
 def estimate_pose(X_w, uv, K, T, iters=10):
-    """재투영 오차를 최소화하는 w2c 자세 (Gauss-Newton, 왼쪽 섭동)"""
+    """reprojection error를 최소화하는 w2c 자세 (Gauss-Newton, 왼쪽 perturbation)"""
     for it in range(iters):
         X = X_w @ T[:3, :3].T + T[:3, 3]
         x, y, z = X.T
@@ -354,19 +354,19 @@ if __name__ == "__main__":
 <ul>
 <li>w2c와 c2w 혼동: 변수 이름에 <code>T_cw</code>, <code>T_wc</code>처럼 방향을 표시한다.</li>
 <li>역변환 오류: $T^{-1}$의 이동은 $-t$가 아니라 $-R^\top t$이다.</li>
-<li>쿼터니언 순서 혼동: $(w,x,y,z)$와 $(x,y,z,w)$를 확인한다.</li>
-<li>$\rho$와 $t$ 혼동: 로그사상의 이동 성분은 $V^{-1}t$이다.</li>
-<li>섭동 방향 불일치: 왼쪽 섭동의 Jacobian으로 구한 $\delta$를 오른쪽에 곱하면 수렴하지 않거나 느려진다.</li>
-<li>직교성 손실: 회전 행렬을 반복해서 곱하면 오차가 누적된다. SVD 또는 쿼터니언 정규화로 보정한다.</li>
+<li>Quaternion 순서 혼동: $(w,x,y,z)$와 $(x,y,z,w)$를 확인한다.</li>
+<li>$\rho$와 $t$ 혼동: logarithm map의 이동 성분은 $V^{-1}t$이다.</li>
+<li>Perturbation 방향 불일치: 왼쪽 perturbation의 Jacobian으로 구한 $\delta$를 오른쪽에 곱하면 수렴하지 않거나 느려진다.</li>
+<li>직교성 손실: 회전 행렬을 반복해서 곱하면 오차가 누적된다. SVD 또는 quaternion 정규화로 보정한다.</li>
 <li>좌표축 약속: OpenCV와 OpenGL의 자세는 카메라 쪽에 $\mathrm{diag}(1,-1,-1,1)$을 곱해 변환한다. c2w에서는 오른쪽, w2c에서는 왼쪽에 곱한다.</li>
 </ul>
 
 <h2 id="s16">16. 참고자료</h2>
 <ul>
-<li>J. Solà, J. Deray, D. Atchuthan, <a href="https://arxiv.org/abs/1812.01537">A micro Lie theory for state estimation in robotics</a>, 2018. 오른쪽 섭동을 기본으로 사용</li>
-<li>T. Barfoot, <i>State Estimation for Robotics</i>, Cambridge University Press. 왼쪽 섭동을 기본으로 사용</li>
+<li>J. Solà, J. Deray, D. Atchuthan, <a href="https://arxiv.org/abs/1812.01537">A micro Lie theory for state estimation in robotics</a>, 2018. 오른쪽 perturbation을 기본으로 사용</li>
+<li>T. Barfoot, <i>State Estimation for Robotics</i>, Cambridge University Press. 왼쪽 perturbation을 기본으로 사용</li>
 <li>K. Lynch, F. Park, <i>Modern Robotics</i>, Cambridge University Press. Twist와 screw motion. 성분 순서는 (회전, 이동)</li>
-<li>R. Hartley, A. Zisserman, <i>Multiple View Geometry in Computer Vision</i>. 변환의 계층과 사영 모호성</li>
+<li>R. Hartley, A. Zisserman, <i>Multiple View Geometry in Computer Vision</i>. 변환의 계층과 projective ambiguity</li>
 <li>Y. Zhou et al., <a href="https://arxiv.org/abs/1812.07035">On the Continuity of Rotation Representations in Neural Networks</a>, CVPR 2019</li>
 <li>S. Umeyama, Least-squares estimation of transformation parameters between two point patterns, <i>TPAMI</i>, 1991</li>
 </ul>

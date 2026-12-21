@@ -37,3 +37,4 @@ pre { overflow-x: auto; border: 1px solid #ccc; padding: 10px; font-size: 13px; 
     .row { grid-template-columns: 1fr 1fr; }
     .demo label { grid-template-columns: 7em 1fr 3.5em; }
 }
+.part { text-align: center; margin-top: 56px; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Camera Calibration - Jihwan Hong</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
-<link rel="stylesheet" href="../style.css?v=2">
+<link rel="stylesheet" href="../style.css?v=3">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
 </head>
@@ -38,13 +38,13 @@
 <h2 id="s1">1. 추정 대상</h2>
 <div class="scroll"><table>
 <tr><th>파라미터</th><th>기호</th><th>내용</th></tr>
-<tr><td>내부 파라미터</td><td>$f_x,f_y,c_x,c_y$</td><td>방향을 픽셀로 바꾸는 배율과 원점</td></tr>
+<tr><td>Intrinsic</td><td>$f_x,f_y,c_x,c_y$</td><td>방향을 픽셀로 바꾸는 배율과 원점</td></tr>
 <tr><td>왜곡 계수</td><td>$k_1,k_2,p_1,p_2,k_3$ 등</td><td>렌즈가 pinhole에서 벗어나는 정도</td></tr>
-<tr><td>외부 파라미터</td><td>$R,t$</td><td>카메라의 자세 또는 카메라 사이의 상대 자세</td></tr>
+<tr><td>Extrinsic</td><td>$R,t$</td><td>카메라의 자세 또는 카메라 사이의 상대 자세</td></tr>
 </table></div>
-<p>내부 파라미터와 왜곡 계수는 카메라의 성질이므로 한 번 구하면 줌, 초점, 해상도 설정을 바꾸지 않는 한 계속 사용한다. 외부 파라미터는 이미지마다 다르다.</p>
+<p>Intrinsic과 왜곡 계수는 카메라의 성질이므로 한 번 구하면 줌, 초점, 해상도 설정을 바꾸지 않는 한 계속 사용한다. Extrinsic은 이미지마다 다르다.</p>
 <h3>필요한 이유</h3>
-<p>$K$를 알아야 픽셀을 ray로 바꿀 수 있다. 길이 측정, 삼각측량, 자세 추정, 이미지 정합의 정확도는 $K$와 왜곡 계수의 정확도로 제한된다.</p>
+<p>$K$를 알아야 픽셀을 ray로 바꿀 수 있다. 길이 측정, triangulation, 자세 추정, 이미지 정합의 정확도는 $K$와 왜곡 계수의 정확도로 제한된다.</p>
 
 <h2 id="s2">2. 방법의 종류</h2>
 <div class="scroll"><table>
@@ -52,7 +52,7 @@
 <tr><td>타깃 기반</td><td>체커보드 등을 찍은 이미지</td><td>높음</td><td>카메라를 직접 다룰 수 있는 경우</td></tr>
 <tr><td>Self-calibration</td><td>일반 장면의 여러 이미지</td><td>중간. 촬영 경로에 따라 다름</td><td>SfM. 타깃 촬영이 불가능한 경우</td></tr>
 <tr><td>학습 기반</td><td>이미지 한 장 이상</td><td>낮음</td><td>초기값. 인터넷 이미지</td></tr>
-<tr><td>EXIF</td><td>mm 초점거리와 센서 크기</td><td>낮음</td><td>초기값</td></tr>
+<tr><td>EXIF</td><td>mm focal length와 센서 크기</td><td>낮음</td><td>초기값</td></tr>
 </table></div>
 
 <h2 id="s3">3. 기본 원리</h2>
@@ -62,9 +62,9 @@ $$u_i=\pi(K,\ \text{왜곡},\ R,\ t,\ X_i)$$
 <p>계산은 두 단계로 나뉜다.</p>
 <ol>
 <li>왜곡을 무시하고 선형 방정식으로 초기값을 구한다.</li>
-<li>왜곡을 포함한 재투영 오차를 비선형 최적화로 최소화한다.</li>
+<li>왜곡을 포함한 reprojection error를 비선형 최적화로 최소화한다.</li>
 </ol>
-<p>재투영 오차는 비선형이므로 초기값이 필요하다. 선형 방정식은 초기값 없이 풀 수 있지만 픽셀 오차를 최소화하지 않는다.</p>
+<p>Reprojection error는 비선형이므로 초기값이 필요하다. 선형 방정식은 초기값 없이 풀 수 있지만 픽셀 오차를 최소화하지 않는다.</p>
 
 <h2 id="s4">4. DLT</h2>
 <p>DLT(Direct Linear Transform)는 투영 행렬 $P=K[R\mid t]$를 선형 방정식으로 구하는 방법이다. 투영식은 다음과 같다. $p_1^\top,p_2^\top,p_3^\top$은 $P$의 행이고 $\tilde X=(X,Y,Z,1)^\top$이다.</p>
@@ -75,7 +75,7 @@ $$p_1^\top\tilde X-u\,p_3^\top\tilde X=0,\qquad p_2^\top\tilde X-v\,p_3^\top\til
 <ul>
 <li>$P$의 자유도는 11이므로 대응이 최소 6개 필요하다.</li>
 <li>모든 점이 한 평면에 있으면 해가 유일하지 않다. 평면 타깃 한 장에는 사용할 수 없다.</li>
-<li>$P$의 왼쪽 $3\times3$ 블록은 $KR$이다. RQ 분해로 상삼각행렬 $K$와 직교행렬 $R$로 나눈다.</li>
+<li>$P$의 왼쪽 $3\times3$ 블록은 $KR$이다. RQ 분해로 상삼각행렬 $K$와 orthogonal matrix $R$로 나눈다.</li>
 <li>좌표의 크기가 크게 다르면 수치 오차가 커진다. 평균을 0, 평균 거리를 $\sqrt2$(3D는 $\sqrt3$)로 정규화한 뒤 계산한다.</li>
 </ul>
 
@@ -89,7 +89,7 @@ $$\lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K\begin{bmatrix}r_1&r_2&t\end{bmatr
 <p>$r_1,r_2$는 회전 행렬의 열이므로 길이가 같고 서로 수직이다. $r_1\sim K^{-1}h_1$, $r_2\sim K^{-1}h_2$를 대입하면 다음 두 식을 얻는다.</p>
 $$h_1^\top B\,h_2=0,\qquad h_1^\top B\,h_1=h_2^\top B\,h_2,\qquad B=K^{-\top}K^{-1}$$
 <p>$B$는 대칭행렬이고 원소 6개에 대해 선형이다. 상수배를 제외하면 미지수는 5개이며 $K$의 자유도와 같다. 이미지 한 장이 식 2개를 주므로 이미지가 최소 3장 필요하다. Skew를 0으로 두면 2장이다. $B$를 구한 뒤 Cholesky 분해로 $K$를 얻는다.</p>
-<h3>외부 파라미터</h3>
+<h3>Extrinsic</h3>
 $$r_1=\lambda K^{-1}h_1,\quad r_2=\lambda K^{-1}h_2,\quad r_3=r_1\times r_2,\quad t=\lambda K^{-1}h_3,\qquad\lambda=\frac{1}{\lVert K^{-1}h_1\rVert}$$
 <p>노이즈 때문에 $R$이 정확한 회전 행렬이 아니므로 SVD로 직교화한다.</p>
 <h3>평행한 평면</h3>
@@ -98,7 +98,7 @@ $$r_1=\lambda K^{-1}h_1,\quad r_2=\lambda K^{-1}h_2,\quad r_3=r_1\times r_2,\qua
 <h2 id="s6">6. 비선형 최적화</h2>
 <p>선형 해를 초기값으로 하여 왜곡 계수를 포함한 모든 파라미터를 함께 최적화한다. $i$는 이미지, $j$는 타깃의 점이다.</p>
 $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i,X_j)\right\rVert^2$$
-<p>Levenberg-Marquardt를 사용한다. 이미지 $n$장의 미지수는 내부 파라미터와 왜곡 계수에 $6n$을 더한 수이다. 회전은 $SO(3)$에서 갱신한다(<a href="../se3/">SE(3)</a> 9절). 측정 노이즈가 독립인 정규분포이면 이 해는 최대우도 추정이다.</p>
+<p>Levenberg-Marquardt를 사용한다. 이미지 $n$장의 미지수는 intrinsic과 왜곡 계수에 $6n$을 더한 수이다. 회전은 $SO(3)$에서 갱신한다(<a href="../se3/">SE(3)</a> 9절). 측정 노이즈가 독립인 정규분포이면 이 해는 최대우도 추정이다.</p>
 
 <h2 id="s7">7. 타깃의 종류</h2>
 <div class="scroll"><table>
@@ -122,8 +122,8 @@ $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i
 </ul>
 
 <h2 id="s9">9. 결과의 평가</h2>
-<h3>재투영 오차</h3>
-<p>RMS 재투영 오차는 모델이 사용한 데이터를 얼마나 잘 설명하는지를 나타낸다. 일반적인 카메라에서 0.1~0.5px 정도이며, 1px보다 크면 검출 오류, 타깃의 휘어짐, 모델의 부적합을 확인한다.</p>
+<h3>Reprojection error</h3>
+<p>RMS reprojection error는 모델이 사용한 데이터를 얼마나 잘 설명하는지를 나타낸다. 일반적인 카메라에서 0.1~0.5px 정도이며, 1px보다 크면 검출 오류, 타깃의 휘어짐, 모델의 부적합을 확인한다.</p>
 <p>오차가 작다고 파라미터가 정확한 것은 아니다. 다음은 모서리 노이즈 0.2px인 합성 이미지 15장으로 세 조건을 20회씩 비교한 결과이다. 정답은 $f_x=800$이다.</p>
 <div class="scroll"><table>
 <tr><th>촬영 조건</th><th>RMS (px)</th><th>추정한 $f_x$ (평균 ± 표준편차)</th><th>이미지 모서리 부근의 투영 오차 (px)</th></tr>
@@ -135,12 +135,12 @@ $$\min_{K,\,k,\,\{R_i,t_i\}}\ \sum_{i}\sum_{j}\left\lVert u_{ij}-\pi(K,k,R_i,t_i
 <img src="img/coverage.png" width="720" loading="lazy" alt="모서리 분포와 거리별 투영 오차">
 <figcaption>왼쪽: 이미지 15장에서 검출한 모서리. 오른쪽: 정답 모델과 추정 모델의 투영 위치 차이. 중앙에서만 촬영하면 데이터가 없는 영역에서 오차가 증가한다.</figcaption>
 </figure>
-<p>RMS는 세 조건에서 같다. 정면 보드에서는 초점거리와 거리를 함께 늘려도 이미지가 거의 같으므로 초점거리가 결정되지 않는다.</p>
+<p>RMS는 세 조건에서 같다. 정면 보드에서는 focal length와 거리를 함께 늘려도 이미지가 거의 같으므로 focal length가 결정되지 않는다.</p>
 <h3>확인할 항목</h3>
 <ul>
 <li>파라미터의 표준편차: <code>cv2.calibrateCameraExtended</code>가 출력한다. $f_x$의 표준편차가 $f_x$의 0.1~0.2%보다 크면 자세를 추가한다.</li>
-<li>별도의 이미지: calibration에 쓰지 않은 이미지에서 재투영 오차를 계산한다. 이때 $K$와 왜곡 계수는 고정하고 타깃의 자세만 추정한다.</li>
-<li>잔차의 분포: 잔차를 이미지 위에 표시한다. 방향이 일정한 패턴이 있으면 왜곡 모델이 맞지 않는 것이다.</li>
+<li>별도의 이미지: calibration에 쓰지 않은 이미지에서 reprojection error를 계산한다. 이때 $K$와 왜곡 계수는 고정하고 타깃의 자세만 추정한다.</li>
+<li>Residual의 분포: residual을 이미지 위에 표시한다. 방향이 일정한 패턴이 있으면 왜곡 모델이 맞지 않는 것이다.</li>
 <li>이미지별 오차: 다른 이미지보다 오차가 큰 이미지는 검출 결과를 확인한다.</li>
 <li>직선: undistort한 이미지에서 실제 직선이 직선인지 확인한다.</li>
 <li>반복성: 이미지를 나누어 두 번 calibration하고 결과를 비교한다.</li>
@@ -184,7 +184,7 @@ print("오차가 큰 이미지", np.argsort(-per_view.ravel())[:3])</code></pre>
 
 <h2 id="s11">11. 여러 센서의 calibration</h2>
 <h3>Stereo</h3>
-<p>두 카메라가 같은 타깃을 동시에 찍은 이미지에서 상대 자세를 구한다. 타깃에서 카메라 1, 2로 가는 변환이 $T_1,T_2$이면 $T_{21}=T_2T_1^{-1}$이며 모든 이미지에서 같아야 한다. <code>cv2.stereoCalibrate</code>는 이 조건으로 전체 재투영 오차를 최소화한다. 내부 파라미터를 각각 먼저 구하고 <code>CALIB_FIX_INTRINSIC</code>으로 고정한다.</p>
+<p>두 카메라가 같은 타깃을 동시에 찍은 이미지에서 상대 자세를 구한다. 타깃에서 카메라 1, 2로 가는 변환이 $T_1,T_2$이면 $T_{21}=T_2T_1^{-1}$이며 모든 이미지에서 같아야 한다. <code>cv2.stereoCalibrate</code>는 이 조건으로 전체 reprojection error를 최소화한다. Intrinsic을 각각 먼저 구하고 <code>CALIB_FIX_INTRINSIC</code>으로 고정한다.</p>
 <h3>Hand-eye</h3>
 <p>로봇 손에 부착한 카메라의 위치 $X$(손과 카메라 사이의 변환)를 구한다. 로봇을 두 자세로 움직였을 때 손의 상대 움직임을 $A$, 카메라의 상대 움직임을 $B$라 하면 다음이 성립한다.</p>
 $$AX=XB$$
@@ -193,13 +193,13 @@ $$AX=XB$$
 <p>Camera-IMU는 상대 자세와 시간 차이를 함께 추정한다. Kalibr를 사용하며, 모든 축으로 회전과 가속이 있는 움직임이 필요하다. Camera-LiDAR는 타깃 평면이나 모서리를 양쪽 센서에서 검출하여 정합한다.</p>
 
 <h2 id="s12">12. Self-calibration</h2>
-<p>타깃 없이 일반 장면의 이미지에서 내부 파라미터를 추정하는 방법이다. SfM에서 bundle adjustment를 할 때 카메라 자세, 3D 점과 함께 $K$와 왜곡 계수를 최적화한다(<a href="../sfm/">SfM and COLMAP</a>).</p>
+<p>타깃 없이 일반 장면의 이미지에서 intrinsic을 추정하는 방법이다. SfM에서 bundle adjustment를 할 때 카메라 자세, 3D 점과 함께 $K$와 왜곡 계수를 최적화한다(<a href="../3d-reconstruction/">3D Reconstruction</a>).</p>
 <p>모든 이미지가 같은 $K$를 공유한다는 조건이 제약이 된다. 촬영 경로에 따라 파라미터가 결정되지 않는 경우가 있다.</p>
 <div class="scroll"><table>
 <tr><th>촬영 경로</th><th>문제</th></tr>
-<tr><td>회전 없는 이동</td><td>초점거리를 결정할 수 없음</td></tr>
-<tr><td>전진만 하는 움직임</td><td>초점거리와 깊이를 구분하기 어려움</td></tr>
-<tr><td>평면 장면을 정면에서 촬영</td><td>초점거리와 거리를 구분할 수 없음</td></tr>
+<tr><td>회전 없는 이동</td><td>Focal length를 결정할 수 없음</td></tr>
+<tr><td>전진만 하는 움직임</td><td>Focal length와 깊이를 구분하기 어려움</td></tr>
+<tr><td>평면 장면을 정면에서 촬영</td><td>Focal length와 거리를 구분할 수 없음</td></tr>
 <tr><td>나란한 방향의 항공 촬영</td><td>왜곡 계수의 오차가 지형의 휘어짐으로 나타남</td></tr>
 </table></div>
 <p>물체 주위를 돌면서 카메라 방향을 바꾸고, 일부 이미지는 카메라를 90° 돌려 찍으면 안정적이다. 정확한 측정이 필요하면 타깃으로 구한 값을 고정하거나 초기값으로 사용한다.</p>
@@ -280,7 +280,7 @@ if __name__ == "__main__":
     print("초기값   fx fy cx cy:", K0[[0, 1, 0, 1], [0, 1, 2, 2]].round(1))
     for n, g, e, s in zip(["fx", "fy", "cx", "cy", "k1", "k2"], gt, p, std):
         print(f"{n}: 정답 {g:8.3f}  추정 {e:8.3f}  표준편차 {s:.3f}")
-    print(f"재투영 오차 RMS: {rms:.3f} px")</code></pre>
+    print(f"reprojection error RMS: {rms:.3f} px")</code></pre>
 <p>출력:</p>
 <pre><code>초기값   fx fy cx cy: [779.4 783.9 642.3 377.4]
 fx: 정답  800.000  추정  799.762  표준편차 1.087
@@ -289,15 +289,15 @@ cx: 정답  640.000  추정  642.574  표준편차 1.370
 cy: 정답  360.000  추정  359.079  표준편차 1.317
 k1: 정답   -0.250  추정   -0.247  표준편차 0.002
 k2: 정답    0.080  추정    0.069  표준편차 0.005
-재투영 오차 RMS: 0.276 px</code></pre>
-<p>왜곡을 무시한 초기값은 약 20px 틀리고, 비선형 최적화 후 1px 이내로 줄어든다(초점거리 기준). 노이즈가 축마다 0.2px이므로 RMS의 기댓값은 약 $0.2\sqrt2=0.28$px이다.</p>
+reprojection error RMS: 0.276 px</code></pre>
+<p>왜곡을 무시한 초기값은 약 20px 틀리고, 비선형 최적화 후 1px 이내로 줄어든다(focal length 기준). 노이즈가 축마다 0.2px이므로 RMS의 기댓값은 약 $0.2\sqrt2=0.28$px이다.</p>
 
 <h2 id="s14">14. 자주 발생하는 오류</h2>
 <ul>
 <li>칸 수와 안쪽 모서리 수 혼동: <code>findChessboardCorners</code>는 안쪽 모서리 수를 입력한다. 10×7칸이면 9×6이다.</li>
 <li>이미지 크기의 순서: OpenCV는 (폭, 높이), NumPy의 <code>shape</code>는 (높이, 폭)이다.</li>
 <li>해상도 변경: 다른 해상도에서 사용하려면 $K$를 비율에 맞게 바꾼다. 센서의 일부만 사용하는 모드이면 다시 calibration한다.</li>
-<li>주점의 오차: $c_x,c_y$는 결정하기 어려운 값이며 회전과 상쇄된다. 이미지 중앙에서 크게 벗어나면 촬영 자세를 추가한다.</li>
+<li>Principal point의 오차: $c_x,c_y$는 결정하기 어려운 값이며 회전과 상쇄된다. 이미지 중앙에서 크게 벗어나면 촬영 자세를 추가한다.</li>
 <li>왜곡 계수의 외삽: 데이터가 없는 이미지 가장자리에서 다항식이 급격히 변할 수 있다.</li>
 <li>온도와 충격: 렌즈의 위치가 변하면 파라미터도 변한다. 정밀 측정에서는 주기적으로 다시 측정한다.</li>
 </ul>

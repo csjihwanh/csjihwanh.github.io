@@ -3,14 +3,14 @@ import numpy as np
 # 1. 정육면체의 꼭짓점 8개 (월드 좌표, 한 변 2)
 X_w = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
 
-# 2. 외부 파라미터: y축으로 25도 돌리고, 물체를 카메라 앞 4만큼에 둔다
+# 2. extrinsic: y축으로 25도 돌리고, 물체를 카메라 앞 4만큼에 둔다
 a = np.deg2rad(25)
 R = np.array([[ np.cos(a), 0, np.sin(a)],
               [ 0,         1, 0        ],
               [-np.sin(a), 0, np.cos(a)]])
 t = np.array([0, 0, 4.0])
 
-# 3. 내부 파라미터
+# 3. intrinsic
 K = np.array([[500, 0, 320],
               [0, 500, 240],
               [0,   0,   1.0]])
