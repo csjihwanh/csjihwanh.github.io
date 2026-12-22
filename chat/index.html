@@ -19,7 +19,11 @@ button{cursor:pointer}
 #menu span{padding:5px 10px}
 #menu b{margin-left:auto;font-weight:400;color:#555;padding-left:12px}
 #tools{background:#f6f7f9;border-top:1px solid #e3e5e9;height:52px;padding:0 8px}
-#tools span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 9px;font-size:12px;color:#333}
+#tools span,#pic{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 9px;font-size:12px;color:#333}
+#pic{border:0;background:none;font:inherit;border-radius:3px}
+#pic:hover:not(:disabled){background:#e3e8f0}
+#pic:disabled{opacity:.45;cursor:default}
+#pic:focus-visible{outline:2px solid #2f6db5}
 #tools svg{width:20px;height:20px;fill:none;stroke:#3d5a80;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 #tools i,#style i{flex:none;width:1px;height:26px;background:#d3d6dc;margin:0 6px}
 #style{background:#f6f7f9;border-top:1px solid #e3e5e9;border-bottom:1px solid #c5c9d0;height:34px;padding:0 10px;gap:5px}
@@ -47,6 +51,8 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 .me .who{font-weight:700}
 .wait{opacity:.45}
 .txt a{color:inherit}
+.txt img{display:block;max-width:min(100%,520px);max-height:440px;margin:4px 0 6px;border:1px solid #d3d6dc;background:#f3f4f6}
+.fail .txt::after{content:"(보내지 못함)";color:#b3200b;font-size:13px}
 #log time{position:absolute;right:0;top:0;height:calc(var(--pt)*var(--px)*1.6);display:flex;align-items:center;font-size:13px;line-height:1;color:#6b6b6b;white-space:nowrap}
 #note{margin:0;color:#777}
 #form{display:flex;align-items:flex-end;scroll-margin:60px}
@@ -73,17 +79,17 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 </head>
 <body>
 <div id="menu" aria-hidden="true"><span>파일</span><span>편집</span><span>보기</span><span>입력</span><span>서식</span><span>쪽</span><span>도구</span><b>빈 문서 1</b></div>
-<div id="tools" aria-hidden="true">
-<span><svg viewBox="0 0 20 20"><path d="M5 2h7l4 4v12H5zM12 2v4h4"/></svg>새 문서</span>
-<span><svg viewBox="0 0 20 20"><path d="M2 5h6l2 2h8v10H2z"/></svg>열기</span>
-<span><svg viewBox="0 0 20 20"><path d="M3 3h12l2 2v12H3zM6 3v5h7V3M6 17v-5h8v5"/></svg>저장</span>
-<span><svg viewBox="0 0 20 20"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z"/></svg>인쇄</span><i></i>
-<span><svg viewBox="0 0 20 20"><path d="M7 3v10m6-10v10M7 13l6-10M7 3l6 10M4 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg>오려두기</span>
-<span><svg viewBox="0 0 20 20"><path d="M3 3h9v11H3zM8 14v4h9V7h-5"/></svg>복사</span>
-<span><svg viewBox="0 0 20 20"><path d="M3 4h12v14H3zM6 2h6v4H6z"/></svg>붙이기</span><i></i>
-<span><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 8h16M2 12.500h16M7.500 3v14M13 3v14"/></svg>표</span>
-<span><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 14l5-5 4 4 3-3 4 4M13 6.500h.1"/></svg>그림</span>
-<span><svg viewBox="0 0 20 20"><path d="M3 17V3M3 17h15M7 14V9M11 14V5M15 14v-3"/></svg>차트</span>
+<div id="tools">
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 2h7l4 4v12H5zM12 2v4h4"/></svg>새 문서</span>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M2 5h6l2 2h8v10H2z"/></svg>열기</span>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 3h12l2 2v12H3zM6 3v5h7V3M6 17v-5h8v5"/></svg>저장</span>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z"/></svg>인쇄</span><i aria-hidden="true"></i>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 3v10m6-10v10M7 13l6-10M7 3l6 10M4 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg>오려두기</span>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 3h9v11H3zM8 14v4h9V7h-5"/></svg>복사</span>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 4h12v14H3zM6 2h6v4H6z"/></svg>붙이기</span><i aria-hidden="true"></i>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 8h16M2 12.500h16M7.500 3v14M13 3v14"/></svg>표</span>
+<button id="pic" type="button" disabled title="그림 보내기 (지금 접속한 사람에게만 보입니다)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 3h16v14H2zM2 14l5-5 4 4 3-3 4 4M13 6.500h.1"/></svg>그림</button><input id="file" type="file" accept="image/*" multiple hidden>
+<span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 17V3M3 17h15M7 14V9M11 14V5M15 14v-3"/></svg>차트</span>
 </div>
 <div id="style"><span aria-hidden="true" class="f">바탕글</span><span aria-hidden="true" class="f" style="min-width:110px">바탕</span><label class="f" style="width:78px"><select id="size" aria-label="글자 크기"></select></label><i></i><span aria-hidden="true" class="g"><b>가</b></span><span aria-hidden="true" class="g"><em>가</em></span><span aria-hidden="true" class="g"><u>가</u></span><i></i>
 <svg aria-hidden="true" class="on" viewBox="0 0 16 14"><path d="M1 2h14M1 7h14M1 12h14"/></svg><svg aria-hidden="true" viewBox="0 0 16 14"><path d="M1 2h14M1 7h8M1 12h11"/></svg><svg aria-hidden="true" viewBox="0 0 16 14"><path d="M1 2h14M4 7h8M2 12h12"/></svg><svg aria-hidden="true" viewBox="0 0 16 14"><path d="M1 2h14M7 7h8M4 12h11"/></svg><i></i><span aria-hidden="true" class="f">160 %</span></div>
@@ -127,16 +133,25 @@ const bits=await new Promise(done=>{
     $('enter').disabled=false;
     if(hex(b.slice(48))!==CHECK){fail('비밀번호가 맞지 않습니다.');$('pw').select();return}
     try{sessionStorage.setItem('chat-pw',pw)}catch{}
-    $('pw').value='';$('gate').hidden=true;$('note').hidden=false;$('form').hidden=false;msg.focus();done(b);
+    $('pw').value='';$('gate').hidden=true;$('pic').disabled=false;$('note').hidden=false;$('form').hidden=false;msg.focus();done(b);
   };
   $('gate').onsubmit=e=>{e.preventDefault();tryPw($('pw').value.trim())};
   if(saved)tryPw(saved);
 });
 const topic='csjihwanh-chat/'+hex(bits.slice(0,16));
 const key=await crypto.subtle.importKey('raw',bits.slice(16,48),'AES-GCM',false,['encrypt','decrypt']);
-const seal=async o=>{
-  const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(o))));
+const seal=o=>seal0(enc.encode(JSON.stringify(o)));
+const seal0=async raw=>{
+  const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,raw));
   const b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);return b;
+};
+const sealImg=async(meta,jpg)=>{ // [메타 길이 4바이트][메타 JSON][JPEG]
+  const j=enc.encode(JSON.stringify(meta)),b=new Uint8Array(4+j.length+jpg.length);
+  new DataView(b.buffer).setUint32(0,j.length);b.set(j,4);b.set(jpg,4+j.length);return seal0(b);
+};
+const unsealImg=async p=>{
+  const b=Uint8Array.from(p),d=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12)));
+  const n=new DataView(d.buffer).getUint32(0);return[JSON.parse(dec.decode(d.slice(4,4+n))),d.slice(4+n)];
 };
 const unseal=async p=>{const b=Uint8Array.from(p);return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))))};
 
@@ -164,11 +179,12 @@ function add(m,wait){
     if(part.startsWith('https://')){const a=document.createElement('a');a.href=part;a.textContent=part;a.target='_blank';a.rel='noopener noreferrer';txt.append(a)}
     else txt.append(part);
   }
+  if(m.src){const im=document.createElement('img');im.src=m.src;im.alt='그림';im.onload=()=>{foot();if(stick)toCaret()};txt.append(im)}
   li.title=new Date(m.a).toLocaleString('ko-KR');const at=new Date(m.a),old=at.toDateString()!==new Date().toDateString();
   tm.textContent=(old?`${at.getMonth()+1}/${at.getDate()} `:'')+at.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
   if(old)li.classList.add('old');
   li.append(who,txt,tm);
-  const x={i:m.i,u:m.u,t:m.t,a:m.a,li,wait};
+  const x={i:m.i,u:m.u,t:m.t,a:m.a,li,wait,img:!!m.src};
   const n=list.findIndex(y=>y.a>x.a||(y.a===x.a&&y.i>x.i));
   $('log').insertBefore(li,n<0?null:list[n].li);
   if(n<0)list.push(x);else list.splice(n,0,x);
@@ -177,10 +193,11 @@ function add(m,wait){
 }
 const recent=()=>{ // 서버에 올릴 최근 묶음
   const out=[];let size=0;
-  for(let k=list.length-1;k>=0&&out.length<100;k--){const{i,u,t,a}=list[k];size+=t.length*3+90;if(size>60000)break;out.unshift({i,u,t,a})}
+  for(let k=list.length-1;k>=0&&out.length<100;k--){if(list[k].img)continue;const{i,u,t,a}=list[k];size+=t.length*3+90;if(size>60000)break;out.unshift({i,u,t,a})}
   return out;
 };
 
+const IMG=topic+'/img';
 const links=SERVERS.map(url=>{
   const s={ready:false,timer:0};
   const c=mqtt.connect(url,{protocolVersion:5,clientId:'chat-'+rand(14),clean:true,keepalive:30,connectTimeout:20000,reconnectPeriod:1500,resubscribe:false,queueQoSZero:false});
@@ -194,11 +211,19 @@ const links=SERVERS.map(url=>{
   const go=()=>{if(!s.ready){s.ready=true;status()}};
   // 기록을 보관하지 않는 서버도 있어, 들어오면 빈 묶음을 보내 접속 중인 사람에게 지난 대화를 청한다.
   const hello=async()=>{const b=await seal([]);if(c.connected)c.publish(topic,b,{qos:0,retain:false})};
+  s.img=body=>new Promise(ok=>{if(!s.ready||!c.connected)return ok(false);c.publish(IMG,body,{qos:1},e=>ok(!e))});
   s.redo=()=>{s.ready=false;c.reconnect()};
-  c.on('connect',()=>c.subscribe(topic,{qos:0},e=>{if(!e)hello();if(!e)setTimeout(()=>{if(c.connected&&!s.ready){go();if(list.length)later()}},1200)}));
+  c.on('connect',()=>c.subscribe([topic,IMG],{qos:0},e=>{if(!e)hello();if(!e)setTimeout(()=>{if(c.connected&&!s.ready){go();if(list.length)later()}},1200)}));
   c.on('close',()=>{s.ready=false;status()});
   c.on('error',()=>{});
-  c.on('message',async(_,p)=>{
+  c.on('message',async(tp,p)=>{
+    if(tp===IMG){ // 그림은 실시간으로만 전달되고 보관되지 않는다
+      if(p.length>2e6)return;
+      let m,jpg;try{[m,jpg]=await unsealImg(p)}catch{return}
+      if(jpg[0]!==0xff||jpg[1]!==0xd8||byId.has(m?.i))return;
+      add({i:m.i,u:m.u,a:m.a,t:'',src:URL.createObjectURL(new Blob([jpg],{type:'image/jpeg'}))},false);
+      return;
+    }
     let got;try{got=await unseal(p)}catch{return}
     if(!Array.isArray(got))return;
     for(const m of got)if(m)add(m,false);
@@ -239,6 +264,37 @@ $('form').onsubmit=e=>{
   add({i:rand(12),u:me,t,a:Math.max(Date.now(),(list.at(-1)?.a||0)+1)},true);
   links.forEach(s=>s.push());msg.focus();
 };
+const load=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=u});
+async function shrink(f){ // 긴 변 1600px 이하, 약 250KB 이하 JPEG로 줄인다
+  let src;try{src=await createImageBitmap(f)}catch{src=await load(f)}
+  const w=src.width||src.naturalWidth,h=src.height||src.naturalHeight;let max=1600,q=.82,out;
+  for(let k=0;k<7;k++){
+    const r=Math.min(1,max/Math.max(w,h)),cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(w*r));cv.height=Math.max(1,Math.round(h*r));
+    const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(src,0,0,cv.width,cv.height);
+    out=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',q));
+    if(out&&out.size<=250000)break;max*=.8;q=Math.max(.6,q-.06);
+  }
+  src.close?.();
+  if(!out||out.size>600000)throw 0;
+  return new Uint8Array(await out.arrayBuffer());
+}
+async function sendImg(f){
+  if(!f?.type?.startsWith('image/'))return;
+  if(!links.some(s=>s.ready)){fail('연결되어 있을 때만 그림을 보낼 수 있습니다.');return}
+  let jpg;try{jpg=await shrink(f)}catch{fail('이 그림은 보낼 수 없습니다.');return}
+  const m={i:rand(12),u:me,a:Math.max(Date.now(),(list.at(-1)?.a||0)+1)},body=await sealImg(m,jpg);
+  add({...m,t:'',src:URL.createObjectURL(new Blob([jpg],{type:'image/jpeg'}))},true);
+  const x=byId.get(m.i),done=()=>{x.wait=false;x.li.classList.remove('wait')};
+  const sent=await Promise.race([Promise.all(links.map(s=>s.img(body))).then(r=>r.some(Boolean)),new Promise(ok=>setTimeout(()=>ok(false),30000))]);
+  done();if(!sent){x.li.classList.add('fail');fail('그림을 보내지 못했습니다. 다시 보내세요.')}
+}
+const sendAll=fs=>{fail('');for(const f of fs)sendImg(f)};
+$('pic').onclick=()=>$('file').click();
+$('file').onchange=()=>{sendAll([...$('file').files]);$('file').value='';msg.focus()};
+msg.addEventListener('paste',e=>{const fs=[...e.clipboardData?.files||[]].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();sendAll(fs)}});
+$('page').addEventListener('dragover',e=>{if(!$('form').hidden)e.preventDefault()});
+$('page').addEventListener('drop',e=>{if($('form').hidden)return;e.preventDefault();sendAll([...e.dataTransfer.files])});
 addEventListener('beforeunload',e=>{if(list.some(x=>x.wait))e.preventDefault()});
 const size=$('size');
 size.innerHTML=[8,9,10,11,12,13,14,16,18,20,24,28,32].map(n=>`<option value="${n}">${n}.0 pt</option>`).join('');
