@@ -52,6 +52,11 @@ main{flex:1;overflow:auto;padding:0 16px 28px}
 .wait{opacity:.45}
 .txt a{color:inherit}
 .txt img{display:block;max-width:min(100%,520px);max-height:440px;margin:4px 0 6px;border:1px solid #d3d6dc;background:#f3f4f6}
+.jelly .txt>span{display:inline-block;transform-origin:50% 85%;animation:jelly 1.15s ease-in-out infinite;animation-delay:calc(var(--k)*-.09s)}
+@keyframes jelly{0%,100%{transform:scale(1,1) skewX(0)}20%{transform:scale(1.22,.78) skewX(-6deg)}45%{transform:scale(.84,1.2) skewX(5deg) translateY(-2px)}70%{transform:scale(1.08,.92) skewX(-2deg)}}
+#page.wob{animation:wob .9s ease-out}
+@keyframes wob{0%,100%{transform:none}15%{transform:scale(1.015,.975)}35%{transform:scale(.985,1.02)}55%{transform:scale(1.008,.99)}75%{transform:scale(.996,1.005)}}
+@media(prefers-reduced-motion:reduce){.jelly .txt>span,#page.wob{animation:none}}
 .fail .txt::after{content:"(보내지 못함)";color:#b3200b;font-size:13px}
 #log time{position:absolute;right:0;top:0;height:calc(var(--pt)*var(--px)*1.6);display:flex;align-items:center;font-size:13px;line-height:1;color:#6b6b6b;white-space:nowrap}
 #note{margin:0;color:#777}
@@ -178,6 +183,15 @@ function add(m,wait){
   for(const part of m.t.split(/(https:\/\/[^\s<>"']+)/)){
     if(part.startsWith('https://')){const a=document.createElement('a');a.href=part;a.textContent=part;a.target='_blank';a.rel='noopener noreferrer';txt.append(a)}
     else txt.append(part);
+  }
+  if(m.t.trim()==='물렁물렁..'){ // 정확히 '물렁물렁..'이면 글자가 젤리처럼 출렁인다
+    li.classList.add('jelly');let k=0;
+    for(const nd of[...txt.childNodes])if(nd.nodeType===3){
+      const f=document.createDocumentFragment();
+      for(const ch of nd.textContent){if(/\s/.test(ch)){f.append(ch);continue}const sp=document.createElement('span');sp.textContent=ch;sp.style.setProperty('--k',k++);f.append(sp)}
+      nd.replaceWith(f);
+    }
+    if(Date.now()-m.a<15000){const pg=$('page');pg.classList.remove('wob');void pg.offsetWidth;pg.classList.add('wob');pg.onanimationend=()=>pg.classList.remove('wob')}
   }
   if(m.src){const im=document.createElement('img');im.src=m.src;im.alt='그림';im.onload=()=>{foot();if(stick)toCaret()};txt.append(im)}
   li.title=new Date(m.a).toLocaleString('ko-KR');const at=new Date(m.a),old=at.toDateString()!==new Date().toDateString();
