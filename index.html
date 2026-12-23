@@ -542,5 +542,40 @@
             </ul>
         </section>
     </main>
+    <script>
+        // Keep publication thumbnails where they are when a TL;DR is opened.
+        (function () {
+            const items = [...document.querySelectorAll('#publications .content-with-media')]
+                .filter(item => item.querySelector('details'));
+
+            function pin(item, observer) {
+                const details = item.querySelector('details');
+                const columns = [item.firstElementChild, item.querySelector('.publication-item')];
+                for (const el of columns) {
+                    el.style.alignSelf = '';
+                    el.style.marginTop = '';
+                }
+                if (!details.open || getComputedStyle(item).flexDirection === 'column') return;
+
+                // Measure the closed layout, then hold both columns at those offsets.
+                details.open = false;
+                const top = item.getBoundingClientRect().top;
+                const offsets = columns.map(el => el.getBoundingClientRect().top - top);
+                details.open = true;
+                observer.takeRecords();
+                columns.forEach((el, i) => {
+                    el.style.alignSelf = 'flex-start';
+                    el.style.marginTop = offsets[i] + 'px';
+                });
+            }
+
+            const observers = items.map(item => {
+                const observer = new MutationObserver(() => pin(item, observer));
+                observer.observe(item.querySelector('details'), { attributes: true, attributeFilter: ['open'] });
+                return observer;
+            });
+            window.addEventListener('resize', () => items.forEach((item, i) => pin(item, observers[i])));
+        })();
+    </script>
 </body>
 </html>
